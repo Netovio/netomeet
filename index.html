@@ -1651,7 +1651,7 @@
         left.appendChild(
           makeEl(
             "small", null,
-            `Código: ${m.code} • ${m.startTime || "Agora"}${m.endTime ? ` - ${m.endTime}` : ""}${m.hasPassword ? " • Protegida por senha" : ""}${rsvpSummary ? ` • ${rsvpSummary}` : ""}`
+            ` ${m.scheduledOnly ? "Agendamento" : "Código: " + m.code} • ${m.startTime || "Agora"}${m.endTime ? ` - ${m.endTime}` : ""}${m.hasPassword ? " • Protegida por senha" : ""}${rsvpSummary ? ` • ${rsvpSummary}` : ""}`
           )
         );
 
@@ -1681,7 +1681,7 @@
         const enterBtn = makeEl("button", "btn-primary", "Entrar");
         enterBtn.onclick = () => openLobby(m.code, m.title, m.hasPassword, m.waitingRoom, m.hostToken || "");
 
-        right.append(copyBtn, icsBtn, editBtn, cancelBtn, enterBtn);
+        if(m.scheduledOnly){enterBtn.textContent="Iniciar";right.append(icsBtn,editBtn,cancelBtn,enterBtn);}else right.append(copyBtn, icsBtn, editBtn, cancelBtn, enterBtn);
         card.append(left, right);
         listEl.appendChild(card);
       });
@@ -1873,7 +1873,7 @@
           };
         });
 
-        const code = editingMeeting?.code || genCode();
+        const code = editingMeeting?.code || ("agenda-" + crypto.randomUUID());
         const publicLink = buildMeetingPublicLink(code);
         const hostToken = editingMeeting?.hostToken || crypto.randomUUID();
 
@@ -1882,7 +1882,7 @@
           organizerName, organizerEmail, customMessage,
           hasPassword: Boolean(password || editingMeeting?.hasPassword),
           recurrence, waitingRoom, requireRsvp, authOnly, reminders,
-          publicLink, hostToken, invitations, cancelled: false
+          publicLink: "", hostToken, invitations, cancelled: false, scheduledOnly: true
         };
 
         submitBtn.disabled = true;
@@ -1937,7 +1937,7 @@
       wrap.style.display = "flex";
       wrap.style.flexDirection = "column";
       wrap.style.gap = "10px";
-      wrap.appendChild(makeEl("p", null, `Link público: ${meeting.publicLink || buildMeetingPublicLink(meeting.code)}`));
+      wrap.appendChild(makeEl("p", null, meeting.scheduledOnly ? "O link será criado ao iniciar a reunião." : `Link público: ${meeting.publicLink || buildMeetingPublicLink(meeting.code)}`));
       wrap.appendChild(makeEl("p", null, summarizeRsvp(meeting.invitations || []) || "Nenhum convidado informado."));
 
       (meeting.invitations || []).forEach((inv) => {
@@ -4286,6 +4286,9 @@
     }
 
     async function exitCallRoom(endedForAll = false) {
+      const nmPeople = new Set(attendanceLog.map(a=>a.id||a.name)); const nmCount=Math.max(1, nmPeople.size, 1+remoteParticipantMap.size);
+      if(currentRoomMessages.length && confirm("O chat será apagado. Deseja exportar as mensagens em TXT antes de sair?")) exportRoomChatTxt();
+      currentRoomMessages=[]; document.getElementById("roomChatListEl").textContent="";
       closePeerRoom();
       // 1. Finaliza gravação ativa antes de limpar recursos
       const savedRecording = await stopCompositionRecording();
@@ -4321,7 +4324,7 @@
           title: currentMeeting.title,
           date: getDateKey(new Date()),
           time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-          duration
+          duration, participants: nmCount
         });
         persistAppState();
       }
@@ -4696,7 +4699,7 @@
         if (!items.length) list.appendChild(makeEl("p", null, `Nenhum compromisso para ${formatShortPtDate(selectedDate)}.`));
         items.forEach((m) => {
           const card = makeEl("div", "info-card");
-          card.appendChild(makeEl("strong", null, `${m.startTime} — ${m.title} (${m.code})`));
+          card.appendChild(makeEl("strong", null, `${m.startTime} — ${m.title}`));
           const b = makeEl("button", "btn-primary", "Entrar");
           b.onclick = () => openLobby(m.code, m.title, m.hasPassword, m.waitingRoom, m.hostToken || "");
           card.appendChild(b);
@@ -4762,9 +4765,9 @@
         const card = makeEl("div", "info-card");
         const left = makeEl("div");
         left.appendChild(makeEl("strong", null, `${h.title} [${h.type || "realizada"}]`));
-        left.appendChild(makeEl("small", null, `Código: ${h.code} • ${h.date} ${h.time} • Duração: ${h.duration}`));
+        left.appendChild(makeEl("small", null, `Código: ${h.code} • ${h.date} ${h.time} • Duração: ${h.duration} • Participantes: ${h.participants ?? "—"}`));
         const del = makeEl("button", "btn-danger", "Excluir");
-        del.onclick = () => { appState.history.splice(idx, 1); persistAppState(); renderHistorySection(); };
+        del.onclick = () => { appState.history.splice(appState.history.indexOf(h), 1); persistAppState(); renderHistorySection(); };
         card.append(left, del);
         box.appendChild(card);
       });
@@ -4818,7 +4821,7 @@
         title,
         detail,
         time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-        read: false
+        createdAt: Date.now(), read: false
       });
       if (appState.notifications.length > 60) appState.notifications.pop();
       persistAppState();
@@ -5202,13 +5205,13 @@ body.nm-guest .rail-item:not([data-section="meetings"]),body.nm-guest .week-stri
 #nmGuestNotice{padding:18px;margin-bottom:16px;border:1px solid var(--borda);border-radius:16px;background:var(--superficie);line-height:1.6}#nmGuestNotice button{margin-top:10px}.nm-guide{margin:0 0 14px}.nm-guide-dialog{position:fixed;inset:0;z-index:1000;background:#0009;display:grid;place-items:center;padding:18px}.nm-guide-dialog .modal-card{animation:nmAppear .2s ease-out}@keyframes nmAppear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.nm-guide-dialog .modal-card{animation:none}}
 </style><script>
 (()=>{
-const guides={meetings:['Reuniões','Use Nova reunião para criar uma sala agora, para mais tarde ou agendar.','Para participar, cole o ID ou link recebido e clique em Participar.','Na preparação, confira câmera, microfone e nome. Dentro da sala, use os controles de áudio, vídeo e compartilhamento.'],chats:['Conversas','Selecione um contato ou inicie uma conversa.','Digite sua mensagem e envie. Chamadas e mensagens online dependem da infraestrutura configurada.'],calendar:['Calendário','Selecione um dia para consultar os compromissos.','Use o agendamento para definir título, horário e convidados.'],recordings:['Gravações','Encontre as gravações salvas neste navegador.','Use as opções disponíveis para assistir, baixar ou organizar arquivos.'],history:['Histórico','Consulte as reuniões anteriores.','Use as opções de exportação ou limpeza quando necessário.'],contacts:['Contatos','Adicione nome e dados de contato.','Use os contatos para convidar pessoas e iniciar conversas.'],newMeeting:['Nova reunião','Escolha iniciar agora, criar para mais tarde ou agendar.','Ao iniciar, confira câmera e microfone.','Copie o link da sala e envie aos convidados.'],settings:['Configurações','Ajuste seu perfil, aparência, áudio e vídeo.','Confira as opções de privacidade e conexão.']};
+const guides={meetings:['Reuniões','Use Nova reunião para criar uma sala agora, para mais tarde ou agendar.','Para participar, cole o ID ou link recebido e clique em Participar.','Na preparação, confira câmera, microfone e nome. Dentro da sala, use os controles de áudio, vídeo e compartilhamento.'],calendar:['Calendário','Selecione um dia para consultar os compromissos.','Use o agendamento para definir título, horário e convidados.'],recordings:['Gravações','Encontre as gravações salvas neste navegador.','Use as opções disponíveis para assistir, baixar ou organizar arquivos.'],history:['Histórico','Consulte as reuniões anteriores.','Use as opções de exportação ou limpeza quando necessário.'],contacts:['Contatos','Adicione nome e dados de contato.','Use os contatos para convidar pessoas e iniciar conversas.'],newMeeting:['Nova reunião','Escolha iniciar agora, criar para mais tarde ou agendar.','Ao iniciar, confira câmera e microfone.','Copie o link da sala e envie aos convidados.'],settings:['Configurações','Ajuste seu perfil, aparência, áudio e vídeo.','Confira as opções de privacidade e conexão.']};
 const signed=()=>Boolean(currentAuthUser?.uid); const key=k=>'nm.guide.'+currentAuthUser?.uid+'.'+k;
-function tour(k,done=()=>{},force=false){if(!signed())return done();if(!force&&localStorage.getItem(key(k)))return done();let steps=k==='welcome'?['Bem-vindo à NetoMeet! Conheça as principais funções da sua nova conta.',...Object.values(guides).slice(0,6).map(a=>a[0]+': '+a.slice(1).join(' '))]:guides[k].slice(1);let i=0;const overlay=document.createElement('div');overlay.className='nm-guide-dialog';overlay.innerHTML='<div class="modal-card" role="dialog" aria-modal="true" aria-label="Tutorial"><small></small><h2 style="margin:12px 0"></h2><p style="line-height:1.7"></p><div class="modal-footer"><button class="btn-secondary">Pular</button><button class="btn-secondary">Voltar</button><button class="btn-primary">Avançar</button></div></div>';document.body.append(overlay);const [skip,back,next]=overlay.querySelectorAll('button');function finish(){localStorage.setItem(key(k),'1');overlay.remove();done()}function draw(){overlay.querySelector('small').textContent=`PASSO ${i+1} DE ${steps.length}`;overlay.querySelector('h2').textContent=k==='welcome'?'Conheça a NetoMeet':guides[k][0];overlay.querySelector('p').textContent=steps[i];back.disabled=i===0;next.textContent=i===steps.length-1?'Concluir':'Avançar';next.focus()}skip.onclick=finish;back.onclick=()=>{i--;draw()};next.onclick=()=>{if(++i===steps.length)finish();else draw()};draw()}
+function tour(k,done=()=>{},force=false){if(!signed())return done();if(!force&&localStorage.getItem(key(k)))return done();let steps=k==='welcome'?['Bem-vindo à NetoMeet! Conheça as principais funções da sua nova conta.',...Object.values(guides).slice(0,5).map(a=>a[0]+': '+a.slice(1).join(' '))]:guides[k].slice(1);let i=0;const overlay=document.createElement('div');overlay.className='nm-guide-dialog';overlay.innerHTML='<div class="modal-card" role="dialog" aria-modal="true" aria-label="Tutorial"><small></small><h2 style="margin:12px 0"></h2><p style="line-height:1.7"></p><div class="modal-footer"><button class="btn-secondary">Pular</button><button class="btn-secondary">Voltar</button><button class="btn-primary">Avançar</button></div></div>';document.body.append(overlay);const [skip,back,next]=overlay.querySelectorAll('button');function finish(){localStorage.setItem(key(k),'1');overlay.remove();done()}function draw(){overlay.querySelector('small').textContent=`PASSO ${i+1} DE ${steps.length}`;overlay.querySelector('h2').textContent=k==='welcome'?'Conheça a NetoMeet':guides[k][0];overlay.querySelector('p').textContent=steps[i];back.disabled=i===0;next.textContent=i===steps.length-1?'Concluir':'Avançar';next.focus()}skip.onclick=finish;back.onclick=()=>{i--;draw()};next.onclick=()=>{if(++i===steps.length)finish();else draw()};draw()}
 const notice=document.createElement('div');notice.id='nmGuestNotice';notice.innerHTML='<strong>Você está no modo visitante — acesso limitado.</strong><p>Faça login para desbloquear mais funções. Você pode entrar em uma reunião usando o link que recebeu ou o ID que você tem.</p><button class="btn-primary" onclick="openAuthModal(&quot;login&quot;)">Entrar ou criar conta</button>';document.querySelector('#sec-meetings').prepend(notice);
 function refresh(){document.body.classList.toggle('nm-guest',!signed());notice.hidden=signed();if(!signed()&&activeSection!=='meetings')originalSwitch('meetings');document.querySelectorAll('.nm-guide').forEach(b=>b.hidden=!signed())}
 const originalSwitch=switchSection;switchSection=function(n){if(!signed()&&n!=='meetings'){openAuthModal('login');return}originalSwitch(n);if(guides[n]&&signed())tour(n)};
-for(const n of ['meetings','chats','calendar','recordings','history','contacts']){const b=document.createElement('button');b.className='btn-secondary nm-guide';b.textContent='? Tutorial desta aba';b.onclick=()=>tour(n,()=>{},true);document.getElementById('sec-'+n).prepend(b)}
+for(const n of ['meetings','calendar','recordings','history','contacts']){const b=document.createElement('button');b.className='btn-secondary nm-guide';b.textContent='? Tutorial desta aba';b.onclick=()=>tour(n,()=>{},true);document.getElementById('sec-'+n).prepend(b)}
 function guard(fn,k){return function(...args){if(!signed()){openAuthModal('login');return}if(k){if(args[0]?.stopPropagation)args[0].stopPropagation();return tour(k,()=>fn.apply(this,args))}return fn.apply(this,args)}}
 startInstantMeeting=guard(startInstantMeeting,'newMeeting');createMeetingForLater=guard(createMeetingForLater,'newMeeting');openScheduleModal=guard(openScheduleModal,'newMeeting');openNewMeetingMenu=guard(openNewMeetingMenu,'newMeeting');openSettingsModal=guard(openSettingsModal,'settings');openRecordingOptionsModal=guard(openRecordingOptionsModal);requestConsentAndStartRecording=guard(requestConsentAndStartRecording);const lobby=openLobby;openLobby=function(...a){if(a[4]&&!signed()){openAuthModal('login');return}return lobby.apply(this,a)};
 const profile=openProfileMenu;openProfileMenu=function(e){if(!signed()){e?.stopPropagation();openAuthModal('login');return}return profile(e)};
@@ -5220,15 +5223,15 @@ const cfg={apiKey:"AIzaSyAK3BL3RD37DAFZkFsVcjOakvng7g3SdtY",authDomain:"netomeet
 let auth,db,ready=false,busy=false,pending=Promise.resolve(),last='',timer,epoch=0;
 const status=document.createElement('div');status.setAttribute('role','status');status.style.cssText='padding:8px 16px;font-size:12px;color:var(--muted)';document.querySelector('#sec-meetings').prepend(status);const say=t=>status.textContent=t;
 const fresh=()=>{const x=structuredClone(DEFAULT_STATE);x.conversations=[];return x};
-const snapshot=()=>{const x=structuredClone(appState);delete x.infra;x.profile.isAdmin=false;x.meetings=x.meetings.map(({password,...m})=>m);return JSON.stringify(x)};
+const snapshot=()=>{nmClean();const x=structuredClone(appState);delete x.infra;delete x.conversations;delete x.whiteboards;x.profile.isAdmin=false;delete x.profile.photo;x.meetings=x.meetings.map(({password,publicLink,organizerName,organizerEmail,customMessage,...m})=>m);return JSON.stringify(x)};
 function save(){if(!ready||!currentAuthUser)return pending;const uid=currentAuthUser.uid, value=snapshot();if(value===last)return pending;last=value;pending=pending.catch(()=>{}).then(()=>db.ref('users/'+uid+'/state').set(value)).then(()=>say('Dados sincronizados com Firebase')).catch(e=>{last='';say('Falha ao salvar: '+e.message);throw e});pending.catch(()=>{});return pending}
 persistAppState=function(){if(!ready||!currentAuthUser)return;clearTimeout(timer);timer=setTimeout(save,300)};
 const open=openAuthModal;openAuthModal=function(...a){open(...a);const z=document.getElementById('nmTimezone');if(z){const zones=[...new Set(['America/Sao_Paulo','UTC',...(Intl.supportedValuesOf?.('timeZone')||[]),Intl.DateTimeFormat().resolvedOptions().timeZone])];for(const t of zones)z.add(new Option(t==='America/Sao_Paulo'?'Brasília (America/Sao_Paulo)':t,t));z.value=Intl.DateTimeFormat().resolvedOptions().timeZone;}};
-async function load(u,profile){const token=++epoch;ready=false;clearTimeout(timer);currentAuthUser=null;appState=fresh();syncProfileUI();if(!u){renderHomeScreen();say('Modo visitante');return}const ref=db.ref('users/'+u.uid+'/state');const snap=await ref.once('value');if(token!==epoch)return;const stored=snap.val();if(stored){const data=JSON.parse(stored);for(const k of Object.keys(DEFAULT_STATE))if(k!=='infra'&&data[k]!==undefined)appState[k]=data[k];}Object.assign(appState.profile,{uid:u.uid,email:u.email,isAdmin:false},profile||{});currentAuthUser=u;last=stored||'';ready=true;applyVisualSettings();renderHomeScreen();await save();say('Conta conectada ao Firebase');}
+async function load(u,profile){const token=++epoch;ready=false;clearTimeout(timer);currentAuthUser=null;appState=fresh();syncProfileUI();if(!u){renderHomeScreen();say('Modo visitante');return}const ref=db.ref('users/'+u.uid+'/state');const snap=await ref.once('value');if(token!==epoch)return;const stored=snap.val();if(stored){const data=JSON.parse(stored);for(const k of Object.keys(DEFAULT_STATE))if(k!=='infra'&&data[k]!==undefined)appState[k]=data[k];}Object.assign(appState.profile,{uid:u.uid,email:u.email,isAdmin:false},profile||{});currentAuthUser=u;nmClean();appState.profile.lastActiveAt=Date.now();last=stored||'';ready=true;applyVisualSettings();renderHomeScreen();await save();say('Conta conectada ao Firebase');}
 function feedback(t){const f=document.getElementById('authFeedbackText');if(f)f.textContent=t;else say(t)}
 async function action(fn){if(busy)return;busy=true;try{if(!auth)throw Error('Firebase indisponível. Confira sua conexão.');await fn()}catch(e){feedback(e.message)}finally{busy=false}}
 const oldSignup=submitEmailSignup;
-submitEmailSignup=()=>action(async()=>{const val=id=>document.getElementById(id).value;const name=val('authSignName').trim(),lastName=val('authSignLast').trim(),email=val('authSignEmail').trim(),pass=val('authSignPass'),timezone=val('nmTimezone');if(!name||!lastName||!/^\S+@\S+\.\S+$/.test(email)||pass.length<8)throw Error('Preencha nome, sobrenome, e-mail válido e senha de pelo menos 8 caracteres.');const c=await auth.createUserWithEmailAndPassword(email,pass);await load(c.user,{name,lastName,timezone});closeAppModal();});
+submitEmailSignup=()=>action(async()=>{const val=id=>document.getElementById(id).value;const name=val('authSignName').trim(),lastName=val('authSignLast').trim(),email=val('authSignEmail').trim(),pass=val('authSignPass'),timezone=val('nmTimezone');if(!name||!lastName||!/^\S+@\S+\.\S+$/.test(email)||pass.length<8)throw Error('Preencha nome, sobrenome, e-mail válido e senha de pelo menos 8 caracteres.');const c=await auth.createUserWithEmailAndPassword(email,pass);await load(c.user,{name,lastName,timezone});closeAppModal();document.querySelector('#sec-meetings .nm-guide')?.click();});
 submitEmailLogin=()=>action(async()=>{const c=await auth.signInWithEmailAndPassword(document.getElementById('authLoginEmail').value.trim(),document.getElementById('authLoginPass').value);await load(c.user);closeAppModal()});
 submitPasswordReset=()=>action(async()=>{await auth.sendPasswordResetEmail(document.getElementById('authResetEmail').value.trim());feedback('Confira sua caixa de e-mail.')});
 signOutUserAccount=()=>action(async()=>{clearTimeout(timer);await save();await auth.signOut();await load(null);closeAppModal()});
@@ -5237,5 +5240,13 @@ idbPutRecording=async r=>{if(!currentAuthUser)throw Error('Entre na sua conta pa
 window.addEventListener('pagehide',()=>{clearTimeout(timer);save()});
 (async()=>{try{for(const part of ['app','auth','database'])await new Promise((res,rej)=>{const t=document.createElement('script');t.src='https://www.gstatic.com/firebasejs/10.14.1/firebase-'+part+'-compat.js';t.onload=res;t.onerror=()=>rej(Error('Não foi possível carregar Firebase'));document.head.append(t)});const app=firebase.initializeApp(cfg);auth=app.auth();db=app.database();auth.onAuthStateChanged(u=>{if(!busy)load(u).catch(e=>say('Erro de sincronização: '+e.message))});}catch(e){say(e.message)}})();
 })();
-</script></body>
+</script><style>[data-section="chats"],#sec-chats{display:none!important}.rail-item:active{transform:scale(.94)}.nm-enter{animation:nmLiteEnter .24s ease-out}@keyframes nmLiteEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.nm-enter{animation:none}}</style><script>
+function nmClean(now=Date.now()) {const cutoff=now-30*86400000;const day=getDateKey(new Date(cutoff));appState.meetings=appState.meetings.filter(m=>!m.date||m.date>=day);appState.history=appState.history.filter(h=>!h.date||h.date>=day);appState.notifications=appState.notifications.filter(n=>n.createdAt&&n.createdAt>=cutoff);appState.conversations=[];}
+(()=>{const oldSwitch=switchSection;switchSection=function(n){if(n==='chats')n='meetings';oldSwitch(n);const el=document.getElementById('sec-'+n);if(el){el.classList.remove('nm-enter');void el.offsetWidth;el.classList.add('nm-enter')}};
+const oldLobby=openLobby;openLobby=function(code,...args){const m=appState.meetings.find(x=>x.code===code&&x.scheduledOnly);if(m){if(!currentAuthUser?.uid)return openAuthModal('login');if(m.date>getDateKey(new Date()))return alert('Este compromisso ainda não chegou à data agendada.');m.code=genCode();m.scheduledOnly=false;m.hostToken=crypto.randomUUID();code=m.code;args[3]=m.hostToken;persistAppState();renderMeetings();}return oldLobby(code,...args)};
+const chat=document.getElementById('roomChatListEl');const note=makeEl('p',null,'Chat temporário: não é salvo na nuvem. Exporte em TXT antes de sair.');note.style.cssText='font-size:12px;padding:8px;color:inherit';chat.before(note);
+const policy=makeEl('p',null,'Modo Lite: agendamentos passados, histórico e notificações são limpos após 30 dias ao acessar a conta. Agendamentos futuros e contatos permanecem. Política prevista: aviso após 6 meses de inatividade e desativação após 1 ano (depende de serviço administrativo ainda não configurado).');policy.style.cssText='font-size:12px;color:var(--muted);padding:10px';document.getElementById('sec-history').prepend(policy);
+const drive=makeEl('p',null,'Google Drive: integração pendente de autorização OAuth. Por enquanto, gravações ficam neste navegador, não no Firebase.');drive.style.cssText='padding:10px;color:var(--muted)';document.getElementById('sec-recordings').prepend(drive);
+setInterval(()=>{if(currentAuthUser?.uid){nmClean();persistAppState()}},3600000);
+})();</script></body>
 </html>
