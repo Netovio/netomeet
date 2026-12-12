@@ -412,7 +412,15 @@
       .round-btn { width: 36px; height: 36px; font-size: 14px; }
       .arrow-btn { width: 18px; height: 36px; }
     }
-  </style>
+
+.gallery-pager{display:flex;justify-content:center;align-items:center;gap:12px;padding:6px;color:white;font-size:13px;flex-shrink:0}.gallery-pager[hidden]{display:none}.gallery-pager button{padding:8px 12px;cursor:pointer}.gallery-pager button:disabled{opacity:.35;cursor:default}
+@media(max-width:640px){.room-view{width:100%;padding:8px;box-sizing:border-box}.room-top{gap:4px}.room-top-group{gap:4px}.room-middle{padding:6px 0;gap:6px}.participants-grid,.participants-grid.three-up,.participants-grid.four-up,.participants-grid.two-up,.participants-grid.sidebar-mode{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(85px,1fr);gap:6px}.participants-grid.single,.participants-grid.spotlight{grid-template-columns:1fr}.video-tile{min-width:0;min-height:0}.tile-label{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tile-top-actions{gap:2px}.room-bottom{justify-content:center;gap:5px}.controls-cluster{width:100%;gap:5px;order:-1}.round-btn{width:42px;height:42px}.room-meta{font-size:11px}.room-drawer{max-height:40dvh;min-width:0}.modal-card{max-width:calc(100vw - 20px);max-height:90dvh;overflow:auto}.emoji-bar{max-width:95vw;overflow-x:auto}.avatar-circle{max-width:65px;max-height:65px}}
+  
+/* Mobile: header, calendar and navigation fit the viewport */
+.nm-tool{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:58px;color:inherit;font-size:11px;white-space:nowrap}.nm-tool svg,.rail-icon-box svg{width:21px;height:21px;flex-shrink:0}.nm-tool .split-btn{display:flex}.nm-tool .round-btn{display:grid;place-items:center}.nm-tool .is-off .nm-slash{display:block}.nm-slash{display:none}.controls-cluster{align-items:flex-start}.nm-tool .arrow-btn{min-width:22px}.nm-tool .hangup-btn{min-height:42px}.room-bottom{flex-shrink:0}.nm-tool-label{line-height:1.2}.nm-device-menu{display:grid;gap:10px}.nm-device-menu select{width:100%;min-width:0}.nm-device-menu label{display:grid;gap:5px}
+@media(max-width:760px){html,body,#homeApp{width:100%;max-width:100%;overflow-x:hidden}.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 10px;position:relative}.brand-group{min-width:0}.brand-name{display:inline;font-size:15px}.right-actions{grid-column:2;grid-row:1;gap:0}.right-actions .icon-btn{width:30px;height:34px}.center-actions{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:none;gap:7px}.code-input-wrap{min-width:0;width:100%;padding:4px 8px}.center-actions>.btn-primary{justify-content:center;width:100%}.date-bar{padding:10px;gap:8px}.date-readout{gap:6px}.date-readout h2{font-size:15px}.week-strip{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:4px}.week-strip>.btn-secondary{grid-column:1/-1;justify-self:start}.week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;width:100%;min-width:0}.day-cell{min-width:0;font-size:9px}.day-circle{width:28px;height:28px}.home-shell{flex-direction:column;min-width:0}.left-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:8px;padding:8px;border-right:0;border-bottom:1px solid var(--borda);overflow:visible}.rail-item{min-width:0;font-size:11px}.main-stage{width:100%;min-width:0;padding:12px}.section-head>div{max-width:100%}.section-head button{white-space:normal;text-align:left}.empty-state{min-width:0;width:100%}.room-top{flex-wrap:wrap}.room-bottom{padding:5px 0 env(safe-area-inset-bottom);gap:5px}.controls-cluster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:7px 2px}.nm-tool{min-width:0;font-size:9px;white-space:normal;text-align:center}.nm-tool .round-btn{width:36px;height:36px}.nm-tool .arrow-btn{width:20px;height:36px;min-width:20px}.nm-tool svg{width:19px;height:19px}.room-meta{min-width:0;flex-wrap:wrap;justify-content:center}.dropdown-menu{max-width:calc(100vw - 16px);max-height:70dvh;overflow:auto}.modal-card{width:min(100%,560px);min-width:0}.room-drawer{max-width:100%}}
+@media(max-width:360px){.brand-name{display:none}.right-actions .icon-btn{width:28px}.controls-cluster{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
 </head>
 <body>
   <!-- Contêiner invisível para elementos <audio> remotos independentes -->
@@ -502,25 +510,25 @@
     <div class="home-shell">
       <aside class="left-rail" aria-label="Navegação principal">
         <button class="rail-item active" data-section="meetings" onclick="switchSection('meetings')">
-          <div class="rail-icon-box">📅</div><span>Reuniões</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/></svg></div><span>Reuniões</span>
         </button>
         <button class="rail-item" data-section="chats" onclick="switchSection('chats')">
-          <div class="rail-icon-box">💬</div><span>Conversas</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H3v13h5l4 4 4-4h5z"/><path d="M7 9h10m-10 4h6"/></svg></div><span>Conversas</span>
         </button>
         <button class="rail-item" data-section="calendar" onclick="switchSection('calendar')">
-          <div class="rail-icon-box">🗓️</div><span>Calendário</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/></svg></div><span>Calendário</span>
         </button>
         <button class="rail-item" data-section="recordings" onclick="switchSection('recordings')">
-          <div class="rail-icon-box">⏺️</div><span>Gravações</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></div><span>Gravações</span>
         </button>
         <button class="rail-item" data-section="history" onclick="switchSection('history')">
-          <div class="rail-icon-box">🕒</div><span>Histórico</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></div><span>Histórico</span>
         </button>
         <button class="rail-item" data-section="contacts" onclick="switchSection('contacts')">
-          <div class="rail-icon-box">👥</div><span>Contatos</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/></svg></div><span>Contatos</span>
         </button>
         <button id="railAdminBtn" class="rail-item hidden" data-section="admin" onclick="switchSection('admin')">
-          <div class="rail-icon-box">🛡️</div><span>Admin</span>
+          <div class="rail-icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6z"/></svg></div><span>Admin</span>
         </button>
       </aside>
 
@@ -928,24 +936,24 @@
       </div>
 
       <div class="controls-cluster">
-        <div class="split-btn">
-          <button id="roomMicBtn" class="round-btn is-off" title="Microfone (Ctrl + D)" onclick="toggleRoomMic()">🎤</button>
-          <button class="arrow-btn" title="Opções de áudio" onclick="openSettingsModal('audio')">▾</button>
-        </div>
+        <div class="nm-tool"><div class="split-btn">
+          <button id="roomMicBtn" class="round-btn is-off" title="Microfone (Ctrl + D)" onclick="toggleRoomMic()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/><path class="nm-slash" d="M2 2l20 20"/></svg></button>
+          <button class="arrow-btn" title="Opções de áudio" onclick="openQuickMedia('audio')">▾</button>
+        </div><span class="nm-tool-label">Áudio</span></div>
 
-        <div class="split-btn">
-          <button id="roomCamBtn" class="round-btn is-off" title="Câmera (Ctrl + E)" onclick="toggleRoomCam()">📷</button>
-          <button class="arrow-btn" title="Opções de vídeo e fundos" onclick="openVisualEffectsModal()">▾</button>
-        </div>
+        <div class="nm-tool"><div class="split-btn">
+          <button id="roomCamBtn" class="round-btn is-off" title="Câmera (Ctrl + E)" onclick="toggleRoomCam()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/><path class="nm-slash" d="M2 2l20 20"/></svg></button>
+          <button class="arrow-btn" title="Opções de vídeo e fundos" onclick="openQuickMedia('video')">▾</button>
+        </div><span class="nm-tool-label">Vídeo</span></div>
 
-        <button id="roomRecBtn" class="round-btn" title="Gravação completa da reunião" onclick="openRecordingOptionsModal()">⏺️</button>
-        <button id="roomCcBtn" class="round-btn" title="Legendas e transcrição" onclick="toggleRoomCaptions()">CC</button>
-        <button id="roomReactBtn" class="round-btn" title="Reações" onclick="toggleReactionsBar()">😊</button>
-        <button id="roomShareBtn" class="round-btn" title="Compartilhar tela" onclick="toggleScreenShare()">🖥️</button>
-        <button id="roomHandBtn" class="round-btn" title="Levantar mão (Ctrl + Alt + H)" onclick="toggleHandState()">✋</button>
-        <button id="roomChatBtn" class="round-btn" title="Chat (Ctrl + Alt + C)" onclick="toggleRoomDrawer('chat')">💬</button>
-        <button id="roomPeopleBtn" class="round-btn" title="Participantes (Ctrl + Alt + P)" onclick="toggleRoomDrawer('participants')">👥</button>
-        <button id="roomMoreBtn" class="round-btn" title="Mais opções" onclick="openMoreOptionsMenu(event)">⋮</button>
+        <div class="nm-tool"><button id="roomRecBtn" class="round-btn" title="Gravação completa da reunião" onclick="openRecordingOptionsModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg></button><span class="nm-tool-label">Gravar</span></div>
+        <div class="nm-tool"><button id="roomCcBtn" class="round-btn" title="Legendas e transcrição" onclick="toggleRoomCaptions()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10 9H7v6h3m7-6h-3v6h3"/></svg></button><span class="nm-tool-label">Legendas</span></div>
+        <div class="nm-tool"><button id="roomReactBtn" class="round-btn" title="Reações" onclick="toggleReactionsBar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14q4 5 8 0M8 9h.01M16 9h.01"/></svg></button><span class="nm-tool-label">Reações</span></div>
+        <div class="nm-tool"><button id="roomShareBtn" class="round-btn" title="Compartilhar tela" onclick="toggleScreenShare()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="2"/><path d="M8 22h8m-4-4v4m-4-11 4-4 4 4m-4-4v8"/></svg></button><span class="nm-tool-label">Apresentar</span></div>
+        <div class="nm-tool"><button id="roomHandBtn" class="round-btn" title="Levantar mão (Ctrl + Alt + H)" onclick="toggleHandState()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v10a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-4-6a2 2 0 0 1 3-2z"/></svg></button><span class="nm-tool-label">Mão</span></div>
+        <div class="nm-tool"><button id="roomChatBtn" class="round-btn" title="Chat (Ctrl + Alt + C)" onclick="toggleRoomDrawer('chat')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H3v13h5l4 4 4-4h5z"/><path d="M7 9h10m-10 4h6"/></svg></button><span class="nm-tool-label">Chat</span></div>
+        <div class="nm-tool"><button id="roomPeopleBtn" class="round-btn" title="Participantes (Ctrl + Alt + P)" onclick="toggleRoomDrawer('participants')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/></svg></button><span class="nm-tool-label">Pessoas</span></div>
+        <div class="nm-tool"><button id="roomMoreBtn" class="round-btn" title="Mais opções" onclick="openMoreOptionsMenu(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><span class="nm-tool-label">Mais</span></div>
       </div>
 
       <div class="room-meta">
@@ -2886,6 +2894,8 @@
     }
 
     /* ==================== GRADE DINÂMICA DE PARTICIPANTES ==================== */
+    let galleryPage = 0;
+    let galleryRoom = null;
     function renderParticipantsView() {
       const grid = document.getElementById("participantsGridEl");
       const list = document.getElementById("participantsListEl");
@@ -2995,6 +3005,24 @@
         allCards = [allCards[0]];
       }
 
+      if (galleryRoom !== currentMeeting) { galleryRoom = currentMeeting; galleryPage = 0; }
+      const pageSize = innerWidth <= 640 ? 4 : 6;
+      const pages = Math.max(1, Math.ceil(allCards.length / pageSize));
+      galleryPage = Math.max(0, Math.min(galleryPage, pages - 1));
+      let pager = document.getElementById('galleryPager');
+      if (!pager) { pager = makeEl('div', 'gallery-pager'); pager.id = 'galleryPager'; grid.after(pager); }
+      pager.replaceChildren();
+      pager.hidden = pages <= 1;
+      if (pages > 1) {
+        for (const delta of [-1, 1]) {
+          if (delta === 1) pager.appendChild(makeEl('span', null, `Página ${galleryPage+1} de ${pages}`));
+          const b = makeEl('button', 'mini-pill', delta < 0 ? '‹ Anterior' : 'Próxima ›');
+          b.disabled = galleryPage + delta < 0 || galleryPage + delta >= pages;
+          b.onclick = () => { galleryPage += delta; renderParticipantsView(); };
+          pager.appendChild(b);
+        }
+      }
+      allCards = allCards.slice(galleryPage * pageSize, (galleryPage + 1) * pageSize);
       grid.className = "participants-grid";
       if (appState.layout.mode === "spotlight") grid.classList.add("spotlight");
       else if (appState.layout.mode === "sidebar") grid.classList.add("sidebar-mode");
@@ -3073,6 +3101,15 @@
     }
 
     /* ==================== GRAVAÇÃO COMPLETA COMPOSTA (CANVAS + WEB AUDIO + INDEXEDDB + EGRESS) ==================== */
+    let directRecordingStream = null;
+    let recordingAudioRefresh = null;
+    let recordingAudioSources = new Map();
+    function releaseRecordingResources() {
+      clearInterval(recordingAudioRefresh); recordingAudioRefresh = null;
+      directRecordingStream?.getTracks().forEach(t => t.stop()); directRecordingStream = null;
+      recordingAudioSources.forEach(n => {try {n.disconnect();} catch {}}); recordingAudioSources.clear();
+      if (compAudioCtx) {compAudioCtx.close().catch(()=>{}); compAudioCtx=null;}
+    }
     function openRecordingOptionsModal() {
       const isRec = Boolean(compRecorder && compRecorder.state !== "inactive") || Boolean(activeEgressId);
       const wrap = makeEl("div");
@@ -3083,7 +3120,7 @@
       wrap.appendChild(makeEl("p", null, "A gravação completa compõe vídeos dos participantes, apresentação de tela, áudios mixados, identificação, layout, horário, legendas autorizadas e logomarca NetoMeet."));
 
       if (!isRec) {
-        const localBtn = makeEl("button", "btn-primary", "💻 Gravar neste computador (Composição completa → IndexedDB)");
+        const localBtn = makeEl("button", "btn-primary", "Gravar composição da reunião (mantenha a aba visível)");
         localBtn.onclick = () => { closeAppModal(); requestConsentAndStartRecording("local"); };
 
         const cloudBtn = makeEl("button", "btn-secondary", "☁️ Gravar na nuvem (LiveKit Egress via Backend)");
@@ -3092,7 +3129,9 @@
         const cfgBtn = makeEl("button", "btn-secondary", "⚙️ Configurações de gravação");
         cfgBtn.onclick = () => { closeAppModal(); openSettingsModal("recordings"); };
 
-        wrap.append(localBtn, cloudBtn, cfgBtn);
+        const directBtn = makeEl('button', 'btn-primary', 'Gravar tela ou janela — recomendado para trocar de aba');
+        directBtn.onclick = () => {closeAppModal(); requestConsentAndStartRecording('direct');};
+        wrap.append(directBtn, localBtn, cloudBtn, cfgBtn);
       } else {
         const pauseBtn = makeEl("button", "btn-secondary", compIsPaused ? "▶️ Continuar gravação" : "⏸️ Pausar gravação");
         pauseBtn.onclick = () => { closeAppModal(); togglePauseCompositionRecording(); };
@@ -3152,6 +3191,11 @@
       }
 
       try {
+        if (targetMode === 'direct') {
+          if (!navigator.mediaDevices?.getDisplayMedia) throw new Error('Captura de tela indisponível neste navegador.');
+          directRecordingStream = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:true});
+          directRecordingStream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(compRecorder && compRecorder.state !== 'inactive') stopCompositionRecording();},{once:true});
+        }
         compCanvas = document.createElement("canvas");
         compCanvas.width = 1280;
         compCanvas.height = 720;
@@ -3162,18 +3206,14 @@
         compAudioCtx = new AudioCtx();
         compAudioDest = compAudioCtx.createMediaStreamDestination();
 
-        const attachAudioStream = (ms) => {
-          if (ms && ms.getAudioTracks().length > 0) {
-            const src = compAudioCtx.createMediaStreamSource(ms);
-            src.connect(compAudioDest);
-          }
+        const refreshAudio = () => {
+          const tracks = new Map();
+          const collect = ms => ms?.getAudioTracks().forEach(t=>{if(t.readyState==='live')tracks.set(t.id,t);});
+          collect(micStream); if (targetMode === "direct" && directRecordingStream?.getAudioTracks().length) { collect(directRecordingStream); } else { collect(screenStream); remoteStreamMap.forEach(collect); remoteAudioEls.forEach(el=>collect(el.srcObject)); }
+          for(const [id,node] of recordingAudioSources) if(!tracks.has(id)){node.disconnect();recordingAudioSources.delete(id);}
+          for(const [id,t] of tracks) if(!recordingAudioSources.has(id)){const node=compAudioCtx.createMediaStreamSource(new MediaStream([t]));node.connect(compAudioDest);recordingAudioSources.set(id,node);}
         };
-        attachAudioStream(micStream);
-        attachAudioStream(screenStream);
-        remoteStreamMap.forEach((ms) => attachAudioStream(ms));
-        remoteAudioEls.forEach((el) => {
-          if (el.srcObject instanceof MediaStream) attachAudioStream(el.srcObject);
-        });
+        await compAudioCtx.resume(); refreshAudio(); recordingAudioRefresh=setInterval(refreshAudio,1000);
 
         const drawCompositeFrame = () => {
           if (!compCtx || !compCanvas) return;
@@ -3243,9 +3283,8 @@
 
           compAnimId = requestAnimationFrame(drawCompositeFrame);
         };
-        drawCompositeFrame();
-
-        const canvasStream = compCanvas.captureStream(30);
+        if (targetMode !== 'direct') drawCompositeFrame();
+        const canvasStream = targetMode === 'direct' ? directRecordingStream : compCanvas.captureStream(30);
         const combinedTracks = [
           ...canvasStream.getVideoTracks(),
           ...compAudioDest.stream.getAudioTracks()
@@ -3274,6 +3313,7 @@
 
         activeRecorder.start(1000);
         compSeconds = 0;
+        let lastRecTick = performance.now();
         const pill = document.getElementById("recStatusPill");
         pill.classList.remove("hidden", "paused");
         document.getElementById("recStateLabel").textContent = "REC";
@@ -3282,16 +3322,19 @@
         document.getElementById("roomRecBtn").classList.add("is-active");
 
         compTimerId = setInterval(() => {
-          if (compIsPaused) return;
-          compSeconds += 1;
+          const now = performance.now();
+          if (!compIsPaused) compSeconds += (now-lastRecTick)/1000;
+          lastRecTick = now;
           const mm = String(Math.floor(compSeconds / 60)).padStart(2, "0");
-          const ss = String(compSeconds % 60).padStart(2, "0");
+          const ss = String(Math.floor(compSeconds % 60)).padStart(2, "0");
           document.getElementById("recElapsedEl").textContent = `${mm}:${ss}`;
         }, 1000);
 
         broadcastDataChannel({ type: "rec_notice", text: "A gravação da reunião foi iniciada pelo anfitrião." });
         pushNotification("gravacao", "Gravação iniciada", `Gravação composta ativa na sala ${currentMeeting.code}.`);
       } catch (err) {
+        releaseRecordingResources();
+        cancelAnimationFrame(compAnimId);
         console.error("Erro ao iniciar gravação composta:", err);
         openInfoModal("Falha na gravação", err.message || "Não foi possível iniciar a gravação.");
       }
@@ -3374,10 +3417,11 @@
 
             await idbPutRecording(record);
             pushNotification("gravacao", "Gravação salva", `${record.title} (${record.duration}) salva no IndexedDB.`);
-            if (compAudioCtx) { compAudioCtx.close().catch(() => {}); compAudioCtx = null; }
+            releaseRecordingResources();
             compRecorder = null;
             resolve(record);
           } catch (err) {
+            releaseRecordingResources();
             console.error("Erro ao salvar gravação no IndexedDB:", err);
             compRecorder = null;
             resolve(null);
@@ -5154,7 +5198,7 @@
     function submitPasswordReset(){document.getElementById('authFeedbackText').textContent='Conta local: não há recuperação por e-mail. Guarde sua senha; os dados deste navegador não são sincronizados.';}
     function signOutUserAccount(){sessionStorage.removeItem('netomeet.session');currentAuthUser=null;Object.assign(appState.profile,{uid:'',email:'',name:'Visitante',lastName:'',photo:'',isAdmin:false});persistAppState();syncProfileUI();closeAppModal();}
     let peerNode=null, peerGeneration=0, hostId='', mesh=new Map();
-    const LIMIT=8;
+    const LIMIT=8; // Limite conservador de malha P2P; não representa capacidade SFU.
     function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const n=[...mesh.values()].filter(p=>p.pc?.connectionState==='connected').length;updateQualityBadge(n?'Conectado':'Aguardando conexão',n?'ok':'warn');}
     function meshStatus(){peerStatus((1+[...mesh.values()].filter(p=>p.pc?.connectionState==='connected').length)+' / '+LIMIT+' pessoas · '+(mesh.size?'Conectando / conectado':'Aguardando participante'));}
     function send(p,m){if(p.link.open)p.link.send(m);}
@@ -5178,10 +5222,13 @@
     function adminState(){return {type:'admin_state',owner:roleOwner,co:[...coHosts],locked:currentMeeting.locked,screenShareEnabled:currentMeeting.screenShareEnabled,chatEnabled:currentMeeting.chatEnabled,reactionsEnabled:currentMeeting.reactionsEnabled};}
     function sendAdminState(p){send(p,{kind:'app',data:adminState()});}
     function changeRole(id,role){if(peerNode?.id!==roleOwner||!mesh.has(id))return;const next=adminState();if(role==='host'){next.owner=id;next.co=next.co.filter(x=>x!==id); }else{next.co=next.co.filter(x=>x!==id);if(role==='co')next.co.push(id);}broadcastDataChannel(next);roleOwner=next.owner;coHosts=new Set(next.co);refreshRoles();closeAppModal();}
-    function handleAdminMessage(p,d){if(d.type==='admin_state'){if(p.id!==roleOwner)return true;if(typeof d.owner!=='string'||!Array.isArray(d.co))return true;roleOwner=d.owner;coHosts=new Set(d.co.filter(x=>typeof x==='string'));for(const k of ['locked','screenShareEnabled','chatEnabled','reactionsEnabled'])if(typeof d[k]==='boolean')currentMeeting[k]=d[k];refreshRoles();return true;}if(d.type==='host_action'||d.type==='media_request'){if(!adminAllowed(p.id)|| (d.targetId&&d.targetId!==peerNode.id&&d.targetId!=='everyone'))return true;if(d.type==='media_request'){showMediaRequest(p,d.action);return true;}if(d.action==='remove'){exitCallRoom();return true;}if(d.action==='mute_one'){if(isMicOn)toggleRoomMic();return true;}if(d.action==='end_for_all'&&p.id!==roleOwner)return true;return false;}return false;}
+    function handleAdminMessage(p,d){if(d.type==='admin_state'){if(p.id!==roleOwner)return true;if(typeof d.owner!=='string'||!Array.isArray(d.co))return true;roleOwner=d.owner;coHosts=new Set(d.co.filter(x=>typeof x==='string'));for(const k of ['locked','screenShareEnabled','chatEnabled','reactionsEnabled'])if(typeof d[k]==='boolean')currentMeeting[k]=d[k];refreshRoles();return true;}if(d.type==='host_action'||d.type==='media_request'){if(!adminAllowed(p.id)|| (d.targetId&&d.targetId!==peerNode.id&&d.targetId!=='everyone'))return true;if(d.type==='media_request'){showMediaRequest(p,d.action);return true;}if(d.action==='remove'){exitCallRoom();return true;}if(d.action==='mute_one'){if(isMicOn)toggleRoomMic();return true;}if(d.action==='camera_off'){if(isCamOn)toggleRoomCam();return true;}if(d.action==='stop_share'){if(isScreenSharing)stopScreenSharing();return true;}if(d.action==='end_for_all'&&p.id!==roleOwner)return true;return false;}return false;}
     function showMediaRequest(p,action){const opts={camera:['roomCamBtn','ativar o vídeo'],mic:['roomMicBtn','ativar o microfone'],screen:['roomShareBtn','compartilhar a tela']};const opt=opts[action];if(!opt)return;document.getElementById('mediaRequestHint')?.remove();const btn=document.getElementById(opt[0]);if(!btn)return;const box=makeEl('div');box.id='mediaRequestHint';box.style.cssText='position:fixed;z-index:99999;background:#fff;color:#171717;border:2px solid #8b00ff;border-radius:14px;padding:14px;width:min(310px,90vw);box-shadow:0 5px 25px #0008';const r=btn.getBoundingClientRect();box.style.left=Math.max(8,Math.min(innerWidth-320,r.left-100))+'px';box.style.bottom=Math.max(75,innerHeight-r.top+12)+'px';box.appendChild(makeEl('strong',null,(p.id===roleOwner?'O anfitrião':'O coanfitrião')+' '+p.name+' está pedindo para '+opt[1]+'.'));const a=makeEl('div');a.style.cssText='display:flex;gap:8px;margin-top:10px';for(const label of ['OK','Ignorar']){const b=makeEl('button','btn-secondary',label);b.onclick=()=>{box.remove();btn.style.outline='';if(label==='OK')btn.focus();};a.appendChild(b);}box.appendChild(a);const arrow=makeEl('div',null,'▼');arrow.style.cssText='color:#8b00ff;font-size:30px;position:absolute;bottom:-28px;left:'+Math.max(5,r.left+r.width/2-parseFloat(box.style.left)-12)+'px';box.appendChild(arrow);btn.style.outline='3px solid #a855f7';document.body.appendChild(box);setTimeout(()=>{if(box.isConnected){box.remove();btn.style.outline='';}},30000);}
-    function openPersonAdmin(id){if(!adminAllowed(peerNode?.id)||!mesh.has(id))return;const p=mesh.get(id),w=makeEl('div');w.style.cssText='display:grid;gap:8px';w.appendChild(makeEl('strong',null,p.name+' — '+(id===roleOwner?'Anfitrião':coHosts.has(id)?'Coanfitrião':'Participante')));const add=(label,fn)=>{const b=makeEl('button','btn-secondary',label);b.onclick=fn;w.appendChild(b);};for(const [action,label] of [['camera','Pedir para ativar vídeo'],['mic','Pedir para ativar microfone'],['screen','Pedir para compartilhar tela']])add(label,()=>{broadcastDataChannel({type:'media_request',action,targetId:id});closeAppModal();});if(id!==roleOwner){add('Silenciar microfone',()=>broadcastDataChannel({type:'host_action',action:'mute_one',targetId:id}));add('Remover participante',()=>{broadcastDataChannel({type:'host_action',action:'remove',targetId:id});closeAppModal();});}if(peerNode.id===roleOwner){add(coHosts.has(id)?'Retirar coanfitrião':'Tornar coanfitrião',()=>changeRole(id,coHosts.has(id)?'guest':'co'));add('Transferir anfitrião',()=>{if(confirm('Transferir o controle da reunião?'))changeRole(id,'host');});}openModalNode('Gerenciar participante',w);}
-    function openHostControlsModal(){if(!adminAllowed(peerNode?.id))return;const w=makeEl('div');w.style.cssText='display:grid;gap:10px';for(const [label,action] of [['Silenciar todos','mute_all'],['Abaixar mãos','lower_hands'],['Encerrar para todos','end_for_all']]){if(action==='end_for_all'&&peerNode.id!==roleOwner)continue;const b=makeEl('button','btn-secondary',label);b.onclick=()=>hostBroadcastAction(action);w.appendChild(b);}if(peerNode.id===roleOwner){for(const [key,label] of [['locked','Bloquear entrada'],['screenShareEnabled','Permitir compartilhamento'],['chatEnabled','Permitir chat'],['reactionsEnabled','Permitir reações']]){const l=makeEl('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!currentMeeting[key];c.onchange=()=>{currentMeeting[key]=c.checked;broadcastDataChannel(adminState());refreshRoles();};l.append(c,document.createTextNode(' '+label));w.appendChild(l);}}for(const [id,p] of mesh){if(p.pc?.connectionState!=='connected')continue;const b=makeEl('button','btn-secondary',p.name+' · Gerenciar');b.onclick=()=>openPersonAdmin(id);w.appendChild(b);}openModalNode('Controles da reunião',w);}
+    function openPersonAdmin(id){if(!adminAllowed(peerNode?.id)||!mesh.has(id))return;const p=mesh.get(id),w=makeEl('div');w.style.cssText='display:grid;gap:8px';w.appendChild(makeEl('strong',null,p.name+' — '+(id===roleOwner?'Anfitrião':coHosts.has(id)?'Coanfitrião':'Participante')));const add=(label,fn)=>{const b=makeEl('button','btn-secondary',label);b.onclick=fn;w.appendChild(b);};for(const [action,label] of [['camera','Pedir para ativar vídeo'],['mic','Pedir para ativar microfone'],['screen','Pedir para compartilhar tela']])add(label,()=>{broadcastDataChannel({type:'media_request',action,targetId:id});closeAppModal();});if(id!==roleOwner){add('Silenciar microfone',()=>broadcastDataChannel({type:'host_action',action:'mute_one',targetId:id}));add('Desativar vídeo',()=>broadcastDataChannel({type:'host_action',action:'camera_off',targetId:id}));add('Interromper apresentação',()=>broadcastDataChannel({type:'host_action',action:'stop_share',targetId:id}));add('Remover participante',()=>{broadcastDataChannel({type:'host_action',action:'remove',targetId:id});closeAppModal();});}if(peerNode.id===roleOwner){add(coHosts.has(id)?'Retirar coanfitrião':'Tornar coanfitrião',()=>changeRole(id,coHosts.has(id)?'guest':'co'));add('Transferir anfitrião',()=>{if(confirm('Transferir o controle da reunião?'))changeRole(id,'host');});}openModalNode('Gerenciar participante',w);}
+    function openHostControlsModal(){if(!adminAllowed(peerNode?.id))return;const w=makeEl('div');w.style.cssText='display:grid;gap:10px';for(const [label,action] of [['Silenciar todos','mute_all'],['Abaixar mãos','lower_hands'],['Desativar vídeos dos participantes','camera_off'],['Interromper apresentações','stop_share'],['Encerrar para todos','end_for_all']]){if(action==='end_for_all'&&peerNode.id!==roleOwner)continue;const b=makeEl('button','btn-secondary',label);b.onclick=()=>hostBroadcastAction(action);w.appendChild(b);}if(peerNode.id===roleOwner){for(const [key,label] of [['locked','Bloquear entrada'],['screenShareEnabled','Permitir compartilhamento'],['chatEnabled','Permitir chat'],['reactionsEnabled','Permitir reações']]){const l=makeEl('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!currentMeeting[key];c.onchange=()=>{currentMeeting[key]=c.checked;broadcastDataChannel(adminState());refreshRoles();};l.append(c,document.createTextNode(' '+label));w.appendChild(l);}}for(const [id,p] of mesh){if(p.pc?.connectionState!=='connected')continue;const b=makeEl('button','btn-secondary',p.name+' · Gerenciar');b.onclick=()=>openPersonAdmin(id);w.appendChild(b);}openModalNode('Controles da reunião',w);}
+
+
+async function openQuickMedia(kind){const w=makeEl('div','nm-device-menu');openModalNode(kind==='audio'?'Opções de áudio':'Opções de vídeo',w);try{const devices=await navigator.mediaDevices.enumerateDevices();for(const [type,label,fn] of (kind==='audio'?[['audioinput','Microfone',changeMicrophoneDevice],['audiooutput','Alto-falante',changeSpeakerDevice]]:[['videoinput','Câmera',changeCameraDevice]])){const l=makeEl('label',null,label),sel=document.createElement('select');const list=devices.filter(d=>d.kind===type);for(const [i,d] of list.entries()){const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||label+' '+(i+1);sel.append(o);}if(!list.length){const o=document.createElement('option');o.textContent='Nenhum dispositivo disponível';sel.append(o);sel.disabled=true;}sel.onchange=()=>Promise.resolve(fn(sel.value)).catch(e=>openInfoModal(label,e.message));l.append(sel);w.append(l);}}catch(e){w.append(makeEl('p',null,'Autorize câmera ou microfone para listar dispositivos.'));}const b=makeEl('button','btn-secondary','Configurações completas');b.onclick=()=>openSettingsModal(kind);w.append(b);if(kind==='video'){const v=makeEl('button','btn-secondary','Fundos e efeitos');v.onclick=openVisualEffectsModal;w.append(v);}}
 
     applyVisualSettings();
     restoreLocalAccount();
@@ -5190,5 +5237,8 @@
     renderHomeScreen();
     handleIncomingUrlParams();
   </script>
-</body>
+<script>
+window.addEventListener('resize',()=>{if(currentMeeting)renderParticipantsView();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden && compRecorder?.state==='recording' && !directRecordingStream){document.getElementById('recStateLabel').textContent='REC · ABA EM SEGUNDO PLANO';}else if(!document.hidden && compRecorder?.state==='recording'){document.getElementById('recStateLabel').textContent='REC';}});
+</script></body>
 </html>
