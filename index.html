@@ -722,10 +722,6 @@
     </div>
     <button class="menu-item-btn" onclick="openAuthModal('login'); hideAllMenus()">🔐 Entrar / Criar conta</button>
     <button class="menu-item-btn" onclick="openProfileModal(); hideAllMenus()">👤 Editar perfil completo</button>
-    <label class="menu-item-btn" style="cursor:pointer;">
-      🖼️ Alterar fotografia
-      <input type="file" accept="image/*" class="hidden" onchange="onProfilePhotoSelected(event)" />
-    </label>
     <button class="menu-item-btn" onclick="applyTheme('light'); hideAllMenus()">☀️ Tema claro</button>
     <button class="menu-item-btn" onclick="applyTheme('dark'); hideAllMenus()">🌙 Tema escuro</button>
     <button class="menu-item-btn" onclick="applyTheme('auto'); hideAllMenus()">🌓 Tema automático</button>
@@ -1018,7 +1014,6 @@
         name: "Usuário",
         lastName: "NetoMeet",
         email: "",
-        photo: "",
         company: "",
         roleTitle: "",
         language: "pt-BR",
@@ -1340,9 +1335,6 @@
             if (user.displayName && appState.profile.name === "Usuário") {
               appState.profile.name = user.displayName;
             }
-            if (user.photoURL && !appState.profile.photo) {
-              appState.profile.photo = user.photoURL;
-            }
             document.getElementById("authStatusPill").textContent = user.emailVerified
               ? `Conta verificada: ${user.email}`
               : `Autenticado: ${user.email || user.uid.slice(0, 6)}`;
@@ -1543,15 +1535,8 @@
       document.getElementById("dropdownUserName").textContent = fullName;
       document.getElementById("dropdownUserEmail").textContent = appState.profile.email || "Modo local";
       document.getElementById("railAdminBtn").classList.toggle("hidden", !appState.profile.isAdmin);
-      if (appState.profile.photo) {
-        btn.innerHTML = "";
-        const img = document.createElement("img");
-        img.src = appState.profile.photo;
-        img.alt = fullName;
-        btn.appendChild(img);
-      } else {
-        btn.textContent = fullName.charAt(0).toUpperCase() || "U";
-      }
+      delete appState.profile.photo;
+      btn.textContent = fullName.charAt(0).toUpperCase() || "U";
     }
 
     function syncModeBadges() {
@@ -3078,7 +3063,7 @@
 
         const directBtn = makeEl('button', 'btn-primary', 'Gravar tela ou janela — recomendado para trocar de aba');
         directBtn.onclick = () => {closeAppModal(); requestConsentAndStartRecording('direct');};
-        wrap.append(directBtn, localBtn, cloudBtn, cfgBtn);
+        wrap.append(directBtn, localBtn, cfgBtn);
       } else {
         const pauseBtn = makeEl("button", "btn-secondary", compIsPaused ? "▶️ Continuar gravação" : "⏸️ Pausar gravação");
         pauseBtn.onclick = () => { closeAppModal(); togglePauseCompositionRecording(); };
@@ -3357,7 +3342,7 @@
               ext,
               mimeType,
               thumbnailDataUrl,
-              transcriptText: roomTranscriptEntries.map((t) => `[${t.time}] ${t.sender}: ${t.text}`).join("\n"),
+              transcriptText: "",
               createdAt: Date.now(),
               blob
             };
@@ -4576,13 +4561,6 @@
       openModalNode("Perfil do Usuário", wrap);
     }
 
-    function onProfilePhotoSelected(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const r = new FileReader();
-      r.onload = () => { appState.profile.photo = String(r.result || ""); persistAppState(); syncProfileUI(); };
-      r.readAsDataURL(file);
-    }
 
     /* ==================== CONVERSAS, CHAMADAS FORA DA REUNIÃO, CALENDÁRIO, HISTÓRICO, CONTATOS, NOTIFICAÇÕES E ADMIN ==================== */
     function renderChatsSection() {
@@ -5145,7 +5123,7 @@
     }catch(e){f.textContent=e.message;}}
     async function submitEmailLogin(){const f=document.getElementById('authFeedbackText');try{const email=document.getElementById('authLoginEmail').value.trim().toLowerCase(),a=readAccounts()[email];if(!a||a.hash!==await passwordHash(document.getElementById('authLoginPass').value,a.salt))throw Error('E-mail ou senha incorretos.');useLocalAccount(a);closeAppModal();}catch(e){f.textContent=e.message;}}
     function submitPasswordReset(){document.getElementById('authFeedbackText').textContent='Conta local: não há recuperação por e-mail. Guarde sua senha; os dados deste navegador não são sincronizados.';}
-    function signOutUserAccount(){sessionStorage.removeItem('netomeet.session');currentAuthUser=null;Object.assign(appState.profile,{uid:'',email:'',name:'Visitante',lastName:'',photo:'',isAdmin:false});persistAppState();syncProfileUI();closeAppModal();}
+    function signOutUserAccount(){sessionStorage.removeItem('netomeet.session');currentAuthUser=null;Object.assign(appState.profile,{uid:'',email:'',name:'Visitante',lastName:'',isAdmin:false});persistAppState();syncProfileUI();closeAppModal();}
     let peerNode=null, peerGeneration=0, hostId='', mesh=new Map();
     const LIMIT=1000; // Limite conservador de malha P2P; não representa capacidade SFU.
     function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const n=[...mesh.values()].filter(p=>p.pc?.connectionState==='connected').length;updateQualityBadge(n?'Conectado':'Aguardando conexão',n?'ok':'warn');}
@@ -5246,7 +5224,28 @@ function nmClean(now=Date.now()) {const cutoff=now-30*86400000;const day=getDate
 const oldLobby=openLobby;openLobby=function(code,...args){const m=appState.meetings.find(x=>x.code===code&&x.scheduledOnly);if(m){if(!currentAuthUser?.uid)return openAuthModal('login');if(m.date>getDateKey(new Date()))return alert('Este compromisso ainda não chegou à data agendada.');m.code=genCode();m.scheduledOnly=false;m.hostToken=crypto.randomUUID();code=m.code;args[3]=m.hostToken;persistAppState();renderMeetings();}return oldLobby(code,...args)};
 const chat=document.getElementById('roomChatListEl');const note=makeEl('p',null,'Chat temporário: não é salvo na nuvem. Exporte em TXT antes de sair.');note.style.cssText='font-size:12px;padding:8px;color:inherit';chat.before(note);
 const policy=makeEl('p',null,'Modo Lite: agendamentos passados, histórico e notificações são limpos após 30 dias ao acessar a conta. Agendamentos futuros e contatos permanecem. Política prevista: aviso após 6 meses de inatividade e desativação após 1 ano (depende de serviço administrativo ainda não configurado).');policy.style.cssText='font-size:12px;color:var(--muted);padding:10px';document.getElementById('sec-history').prepend(policy);
-const drive=makeEl('p',null,'Google Drive: integração pendente de autorização OAuth. Por enquanto, gravações ficam neste navegador, não no Firebase.');drive.style.cssText='padding:10px;color:var(--muted)';document.getElementById('sec-recordings').prepend(drive);
+const drive=makeEl('p',null,'Google Drive: conecte sua conta para enviar gravações temporárias.');drive.style.cssText='padding:10px;color:var(--muted)';document.getElementById('sec-recordings').prepend(drive);
 setInterval(()=>{if(currentAuthUser?.uid){nmClean();persistAppState()}},3600000);
-})();</script></body>
+})();</script>
+<script src="https://accounts.google.com/gsi/client" async></script><script>
+(()=>{
+const clientId='271074366909-km7nomdml1g1fe5dkdof2l8ithqbjkmf.apps.googleusercontent.com';
+let token='',owner='',expires=0,folder='',busy=false;
+const uid=()=>currentAuthUser?.uid||'';
+const connected=()=>!!uid()&&owner===uid()&&token&&Date.now()<expires;
+const panel=makeEl('div','info-card');panel.style.cssText='display:flex;flex-direction:column;gap:10px;margin:12px 0';
+const status=makeEl('p',null,'Google Drive desconectado');const buttons=makeEl('div');const connect=makeEl('button','btn-primary','Conectar Google Drive');const disconnect=makeEl('button','btn-secondary','Desconectar');const refresh=makeEl('button','btn-secondary','Atualizar gravações');buttons.append(connect,disconnect,refresh);const list=makeEl('div');panel.append(status,buttons,list);document.getElementById('recordingsCardsList').before(panel);
+function reset(){token='';owner='';expires=0;folder='';list.replaceChildren();status.textContent='Google Drive desconectado'}
+async function api(path,options={}){if(!connected())throw Error('Conecte novamente o Google Drive.');const u=uid(),t=token;const r=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+t}});if(uid()!==u||token!==t)throw Error('Conta alterada.');if(!r.ok)throw Error('Google Drive: '+r.status);return r.json()}
+async function getFolder(){if(folder)return folder;const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = 'NetoMeet – Gravações'";const a=await api('drive/v3/files?'+new URLSearchParams({q,fields:'files(id,name)'}));folder=a.files?.[0]?.id;if(!folder)folder=(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'NetoMeet – Gravações',mimeType:'application/vnd.google-apps.folder'})})).id;return folder}
+async function show(){if(!connected())return reset();list.replaceChildren();const f=await getFolder();let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};row.append(link,rename);list.append(row)}page=a.nextPageToken||''}while(page);status.textContent='Google Drive conectado';}
+connect.onclick=()=>{if(!uid())return openAuthModal('login');if(!window.google?.accounts?.oauth2)return status.textContent='Google indisponível. Recarregue a página.';const u=uid();reset();google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:async r=>{if(r.error||uid()!==u)return status.textContent='Autorização não concluída';token=r.access_token;owner=u;expires=Date.now()+Number(r.expires_in||3600)*1000-30000;try{await show();await renderRecordingsSection()}catch(e){status.textContent=e.message}},error_callback:e=>status.textContent='Autorização interrompida: '+e.type}).requestAccessToken({prompt:'select_account consent'})};
+disconnect.onclick=()=>{if(busy)return;const t=token;reset();if(t)google.accounts.oauth2.revoke(t,()=>{});renderRecordingsSection()};refresh.onclick=()=>renderRecordingsSection();
+async function upload(rec){if(busy)return;if(!connected())return status.textContent='Conecte o Google Drive primeiro.';if(rec.ownerUid!==uid())return;busy=true;const u=uid(),t=token;try{status.textContent='Enviando '+rec.title+'…';const f=await getFolder();const q=`'${f}' in parents and trashed = false and appProperties has { key='netomeetId' and value='${rec.id}' }`;const old=await api('drive/v3/files?'+new URLSearchParams({q,fields:'files(id,size)'}));let result=old.files?.find(x=>Number(x.size)===rec.blob.size);if(!result){const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json','X-Upload-Content-Type':rec.blob.type||'video/webm','X-Upload-Content-Length':String(rec.blob.size)},body:JSON.stringify({name:rec.title+'.'+rec.ext,parents:[f],appProperties:{netomeetId:rec.id}})});if(!r.ok)throw Error('Falha ao iniciar envio: '+r.status);const url=r.headers.get('Location');if(!url)throw Error('Sessão de envio indisponível');for(let pos=0;pos<rec.blob.size;){if(uid()!==u||token!==t||!connected())throw Error('Conexão interrompida');const end=Math.min(pos+8*1024*1024,rec.blob.size);const a=await fetch(url,{method:'PUT',headers:{'Content-Range':`bytes ${pos}-${end-1}/${rec.blob.size}`},body:rec.blob.slice(pos,end)});if(a.status===308){const m=/bytes=0-(\d+)/.exec(a.headers.get('Range')||'');if(!m||Number(m[1])+1<=pos)throw Error('Envio interrompido');pos=Number(m[1])+1;status.textContent='Enviando: '+Math.round(pos/rec.blob.size*100)+'%'}else if(a.ok){result=await a.json();break}else throw Error('Falha no envio: '+a.status)}}if(!result?.id)throw Error('Envio não confirmado');const check=await api('drive/v3/files/'+result.id+'?fields=id,size,trashed');if(check.trashed||Number(check.size)!==rec.blob.size||uid()!==u)throw Error('Arquivo não confirmado');await idbDeleteRecording(rec.id);await renderRecordingsSection();status.textContent='Gravação salva no Drive.'}catch(e){status.textContent=e.message+' — cópia local preservada se ainda disponível.'}finally{busy=false}}
+const render=renderRecordingsSection;renderRecordingsSection=async function(){await render();if(!connected()){reset();return}try{await show();const records=await idbGetAllRecordings();const pending=makeEl('div');for(const rec of records){const b=makeEl('button','btn-primary','Enviar ao Drive: '+rec.title);b.onclick=()=>upload(rec);pending.append(b)}list.prepend(pending)}catch(e){status.textContent=e.message}};
+const logout=signOutUserAccount;signOutUserAccount=function(...a){reset();return logout(...a)};const sync=syncProfileUI;syncProfileUI=function(...a){if(owner&&owner!==uid())reset();return sync(...a)};
+const stop=stopCompositionRecording;stopCompositionRecording=async function(...a){const rec=await stop(...a);if(rec&&connected()){const records=await idbGetAllRecordings();const owned=records.find(x=>x.id===rec.id);if(owned)await upload(owned)}return rec};
+const links=makeEl('div');for(const [name,url] of [['Privacidade','privacy.html'],['Termos','terms.html']]){const a=makeEl('a',null,name);a.href=url;a.target='_blank';a.rel='noopener';a.style.marginRight='12px';links.append(a)}document.getElementById('sec-meetings').append(links);
+})();</script>
+</body>
 </html>
