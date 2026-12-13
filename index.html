@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+
   <style>
     :root {
       --roxo: #8B00FF;
@@ -438,7 +438,11 @@ body, #homeApp, .home-shell, .main-stage, #sec-meetings { background-color: var(
 body.theme-dark .mode-chip:not(.online) { color:#c58aff; }
 body.theme-dark .rail-item.active { color:#c58aff; }
 </style>
-</head>
+<script>
+var nmRecWorker=null,nmRecTimer=null,nmRecURL=null;
+function nmStopRecordingClock(){if(nmRecWorker){nmRecWorker.terminate();nmRecWorker=null;}if(nmRecURL){URL.revokeObjectURL(nmRecURL);nmRecURL=null;}clearInterval(nmRecTimer);nmRecTimer=null;}
+function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{draw()}catch(e){console.warn('Gravação:',e)}};try{nmRecURL=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1), 50)'],{type:'text/javascript'}));nmRecWorker=new Worker(nmRecURL);nmRecWorker.onmessage=tick;nmRecWorker.onerror=()=>{nmStopRecordingClock();nmRecTimer=setInterval(tick,50);};}catch(e){nmStopRecordingClock();nmRecTimer=setInterval(tick,50);}}
+</script></head>
 <body>
   <!-- Contêiner invisível para elementos <audio> remotos independentes -->
   <div id="remoteAudioBank" class="hidden" aria-hidden="true"></div>
@@ -1010,7 +1014,8 @@ body.theme-dark .rail-item.active { color:#c58aff; }
     </div>
   </div>
 
-  <script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
     /* =========================================================================
        NETOMEET 3.0 — PLATAFORMA COMPLETA DE VIDEOCONFERÊNCIAS
        ========================================================================= */
@@ -1552,7 +1557,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
 
     function syncModeBadges() {
       const online = hasOnlineInfraConfigured();
-      const label = "WebRTC P2P · limite 1000 (experimental)";
+      const label = "NetoMeet";
       ["modeBadge", "lobbyModeBadge", "activeRoomModeBadge"].forEach((id) => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1603,7 +1608,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
         d.setDate(sunday.getDate() + i);
         const key = getDateKey(d);
         const isSel = key === getDateKey(selectedDate);
-        const hasEvt = appState.meetings.some((m) => m.date === key && !m.cancelled);
+        const hasEvt = appState.meetings.some((m) => m.date === key && !m.cancelled && m.scheduledOnly);
         const cell = makeEl("div", `day-cell ${isSel ? "active" : ""}`);
         cell.onclick = () => { selectedDate = d; renderHomeScreen(); };
         cell.appendChild(makeEl("span", null, labels[i]));
@@ -1622,8 +1627,8 @@ body.theme-dark .rail-item.active { color:#c58aff; }
         ? `Hoje • ${formatShortPtDate(selectedDate)}`
         : `Reuniões • ${formatShortPtDate(selectedDate)}`;
 
-      const items = appState.meetings.filter((m) => m.date === key && !m.cancelled);
-      document.getElementById("nmDayCount").textContent=items.length; document.getElementById("nmFutureCount").textContent=appState.meetings.filter(m=>!m.cancelled && m.date>todayKey).length;
+      const items = appState.meetings.filter((m) => m.date === key && !m.cancelled && m.scheduledOnly);
+      document.getElementById("nmDayCount").textContent=items.length; document.getElementById("nmFutureCount").textContent=appState.meetings.filter(m=>!m.cancelled && m.scheduledOnly && m.date>todayKey).length;
       const listEl = document.getElementById("meetingsCardsList");
       const emptyEl = document.getElementById("emptyMeetingsState");
       const emptyMsg = document.getElementById("emptyMeetingsMessage");
@@ -3048,6 +3053,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
     let recordingAudioRefresh = null;
     let recordingAudioSources = new Map();
     function releaseRecordingResources() {
+      nmStopRecordingClock();
       clearInterval(recordingAudioRefresh); recordingAudioRefresh = null;
       directRecordingStream?.getTracks().forEach(t => t.stop()); directRecordingStream = null;
       recordingAudioSources.forEach(n => {try {n.disconnect();} catch {}}); recordingAudioSources.clear();
@@ -3063,7 +3069,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
       wrap.appendChild(makeEl("p", null, "A gravação completa compõe vídeos dos participantes, apresentação de tela, áudios mixados, identificação, layout, horário, legendas autorizadas e logomarca NetoMeet."));
 
       if (!isRec) {
-        const localBtn = makeEl("button", "btn-primary", "Gravar composição da reunião (mantenha a aba visível)");
+        const localBtn = makeEl("button", "btn-primary", "Gravar reunião completa");
         localBtn.onclick = () => { closeAppModal(); requestConsentAndStartRecording("local"); };
 
         const cloudBtn = makeEl("button", "btn-secondary", "☁️ Gravar na nuvem (LiveKit Egress via Backend)");
@@ -3072,9 +3078,9 @@ body.theme-dark .rail-item.active { color:#c58aff; }
         const cfgBtn = makeEl("button", "btn-secondary", "⚙️ Configurações de gravação");
         cfgBtn.onclick = () => { closeAppModal(); openSettingsModal("recordings"); };
 
-        const directBtn = makeEl('button', 'btn-primary', 'Gravar tela ou janela — recomendado para trocar de aba');
+        const directBtn = makeEl('button', 'btn-primary', 'Gravar tela ou janela');
         directBtn.onclick = () => {closeAppModal(); requestConsentAndStartRecording('direct');};
-        wrap.append(directBtn, localBtn, cfgBtn);
+        wrap.append(localBtn, directBtn, cfgBtn);
       } else {
         const pauseBtn = makeEl("button", "btn-secondary", compIsPaused ? "▶️ Continuar gravação" : "⏸️ Pausar gravação");
         pauseBtn.onclick = () => { closeAppModal(); togglePauseCompositionRecording(); };
@@ -3186,7 +3192,9 @@ body.theme-dark .rail-item.active { color:#c58aff; }
 
             const vid = tile.querySelector("video");
             if (vid && vid.readyState >= 2) {
-              compCtx.drawImage(vid, x, y, cellW, cellH);
+              const scale = Math.min(cellW / (vid.videoWidth || 1), cellH / (vid.videoHeight || 1));
+              const vw = vid.videoWidth * scale, vh = vid.videoHeight * scale;
+              if(vw && vh) compCtx.drawImage(vid, x+(cellW-vw)/2, y+(cellH-vh)/2, vw, vh);
             } else {
               compCtx.fillStyle = "#8B00FF";
               compCtx.beginPath();
@@ -3224,9 +3232,12 @@ body.theme-dark .rail-item.active { color:#c58aff; }
             compCtx.fillText(capEl.textContent.slice(0, 110), 96, H - 24);
           }
 
-          compAnimId = requestAnimationFrame(drawCompositeFrame);
+          
         };
-        if (targetMode !== 'direct') drawCompositeFrame();
+        if (targetMode !== 'direct') {
+          drawCompositeFrame();
+          nmStartRecordingClock(drawCompositeFrame);
+        }
         const canvasStream = targetMode === 'direct' ? directRecordingStream : compCanvas.captureStream(30);
         const combinedTracks = [
           ...canvasStream.getVideoTracks(),
@@ -3278,7 +3289,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
         pushNotification("gravacao", "Gravação iniciada", `Gravação composta ativa na sala ${currentMeeting.code}.`);
       } catch (err) {
         releaseRecordingResources();
-        cancelAnimationFrame(compAnimId);
+        nmStopRecordingClock();
         console.error("Erro ao iniciar gravação composta:", err);
         openInfoModal("Falha na gravação", err.message || "Não foi possível iniciar a gravação.");
       }
@@ -3330,7 +3341,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
         // Preserva referência local antes de limpar compRecorder após a conclusão real
         localRecRef.onstop = async () => {
           try {
-            cancelAnimationFrame(compAnimId);
+            nmStopRecordingClock();
             compAnimId = null;
             const mimeType = localRecRef.mimeType || "video/webm";
             const ext = mimeType.includes("mp4") ? "mp4" : "webm";
@@ -4399,7 +4410,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
       const wrap = makeEl("div");
       const nav = makeEl("div");
       nav.style.display = "flex"; nav.style.gap = "5px"; nav.style.flexWrap = "wrap"; nav.style.marginBottom = "14px";
-      tabs.forEach(([key, label]) => {
+      tabs.filter(([key]) => !["integrations","connection","diagnostic"].includes(key)).forEach(([key, label]) => {
         const b = makeEl("button", "btn-secondary", label);
         b.style.padding = "5px 10px"; b.style.fontSize = "11.5px";
         b.onclick = () => renderSettingsTabBody(key);
@@ -4422,7 +4433,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
       };
       footer.appendChild(closeBtn);
       openModalNode("Configurações Profissionais — NetoMeet 3.0", wrap);
-      renderSettingsTabBody(initialTab);
+      renderSettingsTabBody(["integrations","connection","diagnostic"].includes(initialTab)?"general":initialTab);
     }
 
     function renderSettingsTabBody(tab) {
@@ -4681,7 +4692,7 @@ body.theme-dark .rail-item.active { color:#c58aff; }
       document.getElementById("timezonePicker").value = appState.profile.timezone;
       container.innerHTML = "";
 
-      const visibleMeetings = appState.meetings.filter((m) => !m.cancelled && (!filter || m.title.toLowerCase().includes(filter) || m.code.includes(filter)));
+      const visibleMeetings = appState.meetings.filter((m) => !m.cancelled && m.scheduledOnly && (!filter || m.title.toLowerCase().includes(filter) || m.code.includes(filter)));
 
       if (calendarMode === "day") {
         const key = getDateKey(selectedDate);
@@ -5137,34 +5148,71 @@ body.theme-dark .rail-item.active { color:#c58aff; }
     async function submitEmailLogin(){const f=document.getElementById('authFeedbackText');try{const email=document.getElementById('authLoginEmail').value.trim().toLowerCase(),a=readAccounts()[email];if(!a||a.hash!==await passwordHash(document.getElementById('authLoginPass').value,a.salt))throw Error('E-mail ou senha incorretos.');useLocalAccount(a);closeAppModal();}catch(e){f.textContent=e.message;}}
     function submitPasswordReset(){document.getElementById('authFeedbackText').textContent='Conta local: não há recuperação por e-mail. Guarde sua senha; os dados deste navegador não são sincronizados.';}
     function signOutUserAccount(){sessionStorage.removeItem('netomeet.session');currentAuthUser=null;Object.assign(appState.profile,{uid:'',email:'',name:'Visitante',lastName:'',isAdmin:false});persistAppState();syncProfileUI();closeAppModal();}
+    let mediaPeer=null, mediaPlaceholders=null;
     let peerNode=null, peerGeneration=0, hostId='', mesh=new Map();
     const LIMIT=1000; // Limite conservador de malha P2P; não representa capacidade SFU.
-    function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const n=[...mesh.values()].filter(p=>p.pc?.connectionState==='connected').length;updateQualityBadge(n?'Conectado':'Aguardando conexão',n?'ok':'warn');}
-    function meshStatus(){peerStatus((1+[...mesh.values()].filter(p=>p.pc?.connectionState==='connected').length)+' / '+LIMIT+' pessoas · '+(mesh.size?'Conectando / conectado':'Aguardando participante'));}
+    function peerPCConnected(pc){return !!pc&&(pc.connectionState==='connected'||(!pc.connectionState&&['connected','completed'].includes(pc.iceConnectionState)));}
+    function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const n=[...mesh.values()].filter(p=>peerPCConnected(p.pc)).length;updateQualityBadge(n?'Conectado':'Aguardando conexão',n?'ok':'warn');}
+    function meshStatus(){peerStatus((1+[...mesh.values()].filter(p=>peerPCConnected(p.pc)).length)+' / '+LIMIT+' pessoas · '+(mesh.size?'Conectando / conectado':'Aguardando participante'));}
     function send(p,m){if(p.link.open)try{p.link.send(m);return true;}catch(e){console.warn(e);}return false;}
     function broadcastDataChannel(o){for(const p of mesh.values())if(!o.targetId||o.targetId==='everyone'||o.targetId===p.id)send(p,{kind:'app',data:o});}
-    function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);clearTimeout(p.timer);p.pc?.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
-    function closePeerRoom(){nmAdmissionCleanup();peerGeneration++;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;}
-    async function syncOne(p){if(!p.pc)return;const tracks=[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getAudioTracks()[0]:null];await Promise.all(p.senders.map((s,i)=>s.replaceTrack(tracks[i]||null)));await Promise.allSettled(p.senders.map(async (sender,i)=>{if(i!==1&&i!==2)return;const q=sender.getParameters();if(!q.encodings?.length)return;const n=Math.max(1,mesh.size);q.encodings[0].maxBitrate=Math.max(100000,Math.min(i===2?1500000:1800000,Math.floor(2400000/n)));q.encodings[0].maxFramerate=n>4?15:24;await sender.setParameters(q);}));send(p,{kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised});}
+    function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);clearTimeout(p.timer);p.mediaCall?.close();p.pc?.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
+    function closePeerRoom(){peerGeneration++;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;mediaPeer?.destroy();mediaPeer=null;if(mediaPlaceholders){mediaPlaceholders.tracks.forEach(t=>t.stop());mediaPlaceholders.ctx.close().catch(()=>{});mediaPlaceholders=null;}}
+    async function syncOne(p){if(!p.pc)return;const tracks=[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getAudioTracks()[0]:null];await Promise.all(p.senders.map((s,i)=>s.replaceTrack(tracks[i]||mediaPlaceholders?.tracks[i]||null)));await Promise.allSettled(p.senders.map(async (sender,i)=>{if(i!==1&&i!==2)return;const q=sender.getParameters();if(!q.encodings?.length)return;const n=Math.max(1,mesh.size);q.encodings[0].maxBitrate=Math.max(100000,Math.min(i===2?1500000:1800000,Math.floor(2400000/n)));q.encodings[0].maxFramerate=n>4?15:24;await sender.setParameters(q);}));send(p,{kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised});}
     async function syncPeerTracks(){await Promise.allSettled([...mesh.values()].map(syncOne));}
     function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
-    let nmRoomRef=null,nmAdmissionId='',nmAdmissionStops=[],nmAdmissionOwn=null,nmAdmissionHost=false;
-    function peerPCConnected(pc){return !!pc&&(pc.connectionState==='connected'||(!pc.connectionState&&['connected','completed'].includes(pc.iceConnectionState)));}
-    function nmAdmissionCleanup(){for(const f of nmAdmissionStops.splice(0))f();if(nmAdmissionOwn){nmAdmissionOwn.remove().catch(console.warn);nmAdmissionOwn=null;}if(nmAdmissionHost&&nmRoomRef)nmRoomRef.remove().catch(console.warn);nmRoomRef=null;nmAdmissionHost=false;}
-    async function startPeerRoom(){closePeerRoom();const g=peerGeneration,host=!!currentMeeting.isHost,active=()=>g===peerGeneration;const call=document.getElementById('callRoomScreen');const msg=document.getElementById('waitingStatusMessage');if(!host){call.classList.add('hidden');showWaitingRoomScreen(appState.profile.name||'Participante');msg.textContent='Localizando anfitrião…';}try{
-      for(let i=0;i<100&&(!window.firebase?.apps?.length||!firebase.app().auth);i++)await new Promise(r=>setTimeout(r,150));if(!active())return;
-      const base=firebase.app(),app=host?base:(firebase.apps.find(a=>a.name==='nmGuest')||firebase.initializeApp(base.options,'nmGuest'));const auth=app.auth();if(!host&&!auth.currentUser)await auth.signInAnonymously();if(!auth.currentUser)throw Error('Autenticação necessária');if(!active())return;
-      const root=app.database().ref('liveRoomsPeer/'+currentMeeting.code.toLowerCase());nmRoomRef=root;nmAdmissionHost=host;const hid='netomeet-v5-'+currentMeeting.code.toLowerCase();const id=host?hid:'nm-'+crypto.randomUUID();nmAdmissionId=id;const own=root.child('members/'+id),wait=root.child('waiting/'+id);const listen=(r,e,f)=>{r.on(e,f,err=>{if(active())peerStatus(err.message)});nmAdmissionStops.push(()=>r.off(e,f));};
-      const admit=async()=>{await own.onDisconnect().remove();await own.set({uid:auth.currentUser.uid});if(!active()){await own.remove();return;}nmAdmissionOwn=own;document.getElementById('waitingRoomScreen').classList.add('hidden');call.classList.remove('hidden');callStartTimestamp=Date.now();startOriginalPeerRoom();};
-      if(host){await root.set({owner:auth.currentUser.uid,policy:{waiting:true,locked:false}});await root.onDisconnect().remove();currentMeeting.waitingRoom=true;currentMeeting.locked=false;await admit();const panel=document.createElement('aside');panel.style.cssText='position:fixed;top:75px;right:12px;z-index:9999;width:min(340px,90vw);background:#191919;color:white;border:1px solid #8b00ff;border-radius:16px;padding:14px';document.body.append(panel);nmAdmissionStops.push(()=>panel.remove());let pending=[],policy={waiting:true,locked:false};const render=()=>{panel.replaceChildren();panel.hidden=!pending.length;if(!pending.length)return;const decide=(c,v)=>c.ref.child('status').transaction(x=>x==='pending'?v:undefined);if(policy.locked||!policy.waiting){for(const c of pending)decide(c,policy.locked?'denied':'accepted');return;}panel.append(makeEl('strong',null,'Sala de espera ('+pending.length+')'));const button=(label,fn)=>{const b=makeEl('button','btn-secondary',label);b.onclick=()=>Promise.resolve(fn()).catch(e=>peerStatus(e.message));return b;};panel.append(button('Admitir todos',()=>Promise.all(pending.map(c=>decide(c,'accepted')))));for(const c of pending){const row=makeEl('div');row.append(makeEl('p',null,c.val().name),button('Admitir',()=>decide(c,'accepted')),button('Recusar',()=>decide(c,'denied')));panel.append(row);}};listen(root.child('policy'),'value',s=>{policy=s.val()||policy;render()});listen(root.child('waiting'),'value',s=>{pending=[];s.forEach(c=>{if(c.val()?.status==='pending')pending.push(c)});render()});}
-      else{if(!(await root.child('owner').once('value')).exists())throw Error('Anfitrião não encontrado');await wait.onDisconnect().remove();nmAdmissionStops.push(()=>wait.remove().catch(console.warn));await wait.set({uid:auth.currentUser.uid,name:(appState.profile.name+' '+appState.profile.lastName).trim(),status:'pending'});msg.textContent='Aguardando autorização do anfitrião…';let admitted=false;listen(wait,'value',async s=>{if(!active()||admitted)return;const status=s.val()?.status;if(status==='accepted'){admitted=true;try{await admit();await wait.remove()}catch(e){msg.textContent=e.message}}else if(status==='denied')msg.textContent='Entrada recusada pelo anfitrião';});}
-    }catch(e){if(active()){peerStatus(e.message);if(!host)msg.textContent=e.message;}}}
-    function startOriginalPeerRoom(){const g=peerGeneration;hostId='netomeet-v5-'+currentMeeting.code.toLowerCase();if(!window.Peer){peerStatus('PeerJS indisponível');return;}roleOwner=hostId;coHosts=new Set();const host=currentMeeting.isHost,node=host?new Peer(hostId):new Peer(nmAdmissionId);peerNode=node;peerStatus('Conectando à sinalização…');node.setPolicy=(k,v)=>nmRoomRef.child('policy/'+k).set(v);node.on('open',()=>{if(g!==peerGeneration)return;if(host)meshStatus();else bind(node.connect(hostId,{reliable:true}),false);});node.on('connection',async l=>{if(g!==peerGeneration)return;try{const allowed=await nmRoomRef.child('members/'+l.peer).once('value');if(!allowed.exists()||g!==peerGeneration){l.close();return;}}catch(e){l.close();return;}if(mesh.size>=LIMIT-1||mesh.has(l.peer)){l.on('open',()=>{l.send({kind:'reject'});setTimeout(()=>l.close(),300);});return;}bind(l,true);});node.on('error',e=>peerStatus('Erro de sinalização: '+e.type));node.on('disconnected',()=>{if(g===peerGeneration&&!node.destroyed)try{node.reconnect();}catch{}});}
-    function bind(link,offerer){if(mesh.has(link.peer)){link.close();return;}const p={id:link.peer,link,pc:null,senders:[],ice:[],name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();p.timer=setTimeout(()=>{if(alive()&&p.pc?.connectionState!=='connected'){drop(p);peerStatus('Tempo de conexão excedido');}},30000);
-      const onOpen=async()=>{if(!alive()||p.started)return;p.started=true;send(p,{kind:'hello',name:(appState.profile.name+' '+appState.profile.lastName).trim()});if(peerNode.id===hostId)send(p,{kind:'roster',ids:[...mesh.keys()].filter(id=>id!==p.id)});if(offerer)try{const pc=makePC(p,true);await syncOne(p);await pc.setLocalDescription(await pc.createOffer());send(p,{kind:'offer',sdp:pc.localDescription.toJSON()});}catch(e){peerStatus('Erro WebRTC: '+e.message);}};link.on('open',onOpen);if(link.open)queueMicrotask(onOpen);
+    async function startPeerRoom(){
+      closePeerRoom(); const g=peerGeneration, host=!!currentMeeting.isHost; const active=()=>g===peerGeneration;
+      peerStatus('Conectando ao Firebase…');
+      try {
+        for(let i=0;i<100&&!window.firebase?.apps?.length;i++)await new Promise(r=>setTimeout(r,150));
+        if(!active())return;
+        const base=firebase.app(), app=host?base:(firebase.apps.find(a=>a.name==='nmGuest')||firebase.initializeApp(base.options,'nmGuest'));
+        const auth=app.auth(); if(!host&&!auth.currentUser)await auth.signInAnonymously();
+        if(!auth.currentUser)throw Error('Autenticação necessária');
+        if(!active())return;
+        const db=app.database(), root=db.ref('liveRoomsV2/'+currentMeeting.code.toLowerCase()), id=auth.currentUser.uid, links=new Map(), stops=[];
+        const listen=(ref,event,fn)=>{ref.on(event,fn,e=>{if(active())peerStatus('Firebase: '+e.message)});stops.push(()=>ref.off(event,fn));};
+        const own=root.child('members/'+id), inbox=root.child('signals/'+id); const seenSignals=new Set();let owner, admissionPolicy={waiting:true,locked:false};
+        const node={id,open:true,connect:makeLink,setPolicy:async(k,v)=>{if(id!==owner)throw Error("Somente o anfitrião original pode alterar a entrada");await root.child("policy/"+k).set(v);},destroy(){for(const f of stops)f();for(const l of links.values())l.close();if(host)root.remove().catch(console.warn);else {own.remove().catch(console.warn);root.child('waiting/'+id).remove().catch(console.warn);inbox.remove().catch(console.warn);}}};
+        peerNode=node;
+        const peerId = uid => 'nm-'+currentMeeting.code.toLowerCase()+'-'+uid;
+        mediaPeer=new Peer(peerId(id));
+        await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Servidor de conexão indisponível')),15000);mediaPeer.once('open',()=>{clearTimeout(timer);resolve();});mediaPeer.once('error',e=>{clearTimeout(timer);reject(e);});});
+        if(!active())return;
+        mediaPeer.on('error',e=>{if(active())peerStatus('Conexão: '+e.message);});
+        mediaPeer.on('call',async call=>{const remote=call.peer.slice(peerId('').length);try{const snap=await root.child('members/'+remote).once('value');const me=await own.once('value');if(!active()||!snap.exists()||!me.exists()||call.peer!==peerId(remote)||remote>=id){call.close();return;}let p=mesh.get(remote);if(!p){bind(makeLink(remote),false);p=mesh.get(remote);p.name=snap.val()?.name||"Participante";upsertRemoteParticipant({identity:remote,name:p.name});}if(p.mediaCall){call.close();return;}attachMediaCall(p,call);call.answer(mediaInput());finishMediaCall(p);}catch(e){call.close();peerStatus('Conexão: '+e.message);}});
+        node.mediaId=peerId;
+        function makeLink(remote){if(links.has(remote))return links.get(remote);const handlers={}, pending=[];let dc=null;
+          const l={peer:remote,open:true,on(k,f){handlers[k]=f;if(k==='open')queueMicrotask(()=>{if(l.open)f()});},send(m){if(['offer','answer','ice','hello','state','app'].includes(m.kind)){root.child('signals/'+remote).push({from:id,message:m}).catch(e=>peerStatus('Sinalização: '+e.message));}else if(dc?.readyState==='open')dc.send(JSON.stringify(m));else pending.push(m);},attach(c){dc=c;c.onmessage=e=>{try{handlers.data?.(JSON.parse(e.data))}catch(err){console.warn(err)}};c.onopen=()=>{for(const m of pending.splice(0))c.send(JSON.stringify(m));};},deliver(m){handlers.data?.(m)},close(){l.open=false;dc?.close();links.delete(remote);}};links.set(remote,l);return l;}
+        if(host){owner=id;await root.set({owner:id,policy:{waiting:true,locked:false},createdAt:firebase.database.ServerValue.TIMESTAMP});await root.onDisconnect().remove();}else {const snap=await root.child('owner').once('value');owner=snap.val();if(!owner)throw Error('Anfitrião não encontrado');}
+        hostId=owner;roleOwner=owner;coHosts=new Set();listen(root.child("policy"),"value",s=>{admissionPolicy={waiting:true,locked:false,...s.val()};currentMeeting.waitingRoom=admissionPolicy.waiting;currentMeeting.locked=admissionPolicy.locked;});
+        listen(inbox,'child_added',snap=>{const v=snap.val();if(!active()||!v?.from)return;const l=links.get(v.from);if(!l)return;if(seenSignals.has(snap.key))return;seenSignals.add(snap.key);l.deliver(v.message);snap.ref.remove().catch(console.warn);});
+        const admit=async()=>{await own.onDisconnect().remove();await inbox.onDisconnect().remove();await own.set({name:(appState.profile.name+" "+appState.profile.lastName).trim()||"Participante"});listen(root.child('members'),'value',snap=>{if(!active())return;const members=snap.val()||{},ids=Object.keys(members);for(const p of [...mesh.values()])if(!ids.includes(p.id))drop(p);for(const remote of ids)if(remote!==id&&!mesh.has(remote)){bind(makeLink(remote),id<remote);const p=mesh.get(remote);p.name=members[remote]?.name||"Participante";upsertRemoteParticipant({identity:remote,name:p.name});applyState(p);}inbox.once('value').then(s=>s.forEach(c=>{const v=c.val(),l=links.get(v?.from);if(l&&!seenSignals.has(c.key)){seenSignals.add(c.key);l.deliver(v.message);c.ref.remove().catch(console.warn);}}));meshStatus();});};
+        if(host){await admit();
+          const panel=document.createElement('aside');panel.id='nmAdmissionPanel';panel.style.cssText='position:fixed;top:75px;right:12px;z-index:9999;width:min(340px,calc(100vw - 24px));max-height:65vh;overflow:auto;background:#19151f;color:white;border:1px solid #9145e8;border-radius:16px;padding:14px;box-shadow:0 8px 30px #0009';document.body.append(panel);stops.push(()=>panel.remove());
+          listen(root.child('waiting'),'value',snap=>{if(!active())return;const pending=[];snap.forEach(c=>{if(c.val()?.status==='pending')pending.push(c)});panel.replaceChildren();panel.hidden=!pending.length;if(!pending.length)return;
+            if(admissionPolicy.locked||!admissionPolicy.waiting){for(const c of pending)c.ref.child('status').transaction(v=>v==='pending'?(admissionPolicy.locked?'denied':'accepted'):undefined);return;}
+            const title=document.createElement('strong');title.textContent='Sala de espera ('+pending.length+')';panel.append(title);
+            const button=(label,fn)=>{const el=document.createElement('button');el.className='btn-secondary';el.textContent=label;el.style.margin='6px';el.onclick=async()=>{try{await fn()}catch(e){peerStatus('Firebase: '+e.message)}};return el;};
+            const decide=(c,status)=>c.ref.child('status').transaction(v=>v==='pending'?status:undefined);
+            panel.append(button('Admitir todos',()=>Promise.all(pending.map(c=>decide(c,'accepted')))));
+            for(const c of pending){const row=document.createElement('div');const name=document.createElement('p');name.textContent=c.val().name||'Participante';row.append(name,button('Admitir',()=>decide(c,'accepted')),button('Recusar',()=>decide(c,'denied')));panel.append(row);}
+          });
+        }else{const wait=root.child('waiting/'+id);const call=document.getElementById('callRoomScreen');call.classList.add('hidden');showWaitingRoomScreen(appState.profile.name||'Participante');const msg=document.getElementById('waitingStatusMessage');msg.textContent='Aguardando autorização do anfitrião…';await wait.onDisconnect().remove();await wait.set({name:(appState.profile.name||'Participante').slice(0,100),status:'pending'});let admitted=false;listen(root.child('policy'),'value',async s=>{const policy=s.val()||{};if(!admitted&&!policy.locked&&policy.waiting===false){await wait.child('status').transaction(v=>v==='pending'?'accepted':undefined);}});listen(wait,'value',async snap=>{if(!active()||admitted)return;const status=snap.val()?.status;if(status==='accepted'){admitted=true;try{await admit();if(!active())return;document.getElementById('waitingRoomScreen').classList.add('hidden');call.classList.remove('hidden');callStartTimestamp=Date.now();await wait.remove();}catch(e){msg.textContent='Erro Firebase: '+e.message;}}else if(status==='denied'){msg.textContent='Entrada recusada pelo anfitrião';}});listen(root.child('owner'),'value',snap=>{if(active()&&!snap.exists()){msg.textContent='Reunião encerrada';closePeerRoom();}});}
+
+      }catch(e){if(active())peerStatus('Erro Firebase: '+e.message);}
+    }
+    function bind(link,offerer){if(mesh.has(link.peer)){link.close();return;}const p={id:link.peer,link,pc:null,senders:[],ice:[],name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();p.timer=setTimeout(()=>{if(alive()&&!peerPCConnected(p.pc)){peerStatus('Participante admitido. Conexão de mídia indisponível.');}},30000);
+      link.on('open',async()=>{if(!alive())return;send(p,{kind:'hello',name:(appState.profile.name+' '+appState.profile.lastName).trim()});if(offerer)try{const call=mediaPeer.call(peerNode.mediaId(p.id),mediaInput());attachMediaCall(p,call);finishMediaCall(p);}catch(e){peerStatus('Conexão: '+e.message);}});
       link.on('data',m=>{queue=queue.then(async()=>{if(!alive()||!m||typeof m!=='object')return;if(m.kind==='reject'){drop(p);peerStatus('Sala cheia');return;}if(m.kind==='roster'&&p.id===hostId&&peerNode.id!==hostId){for(const id of (Array.isArray(m.ids)?m.ids:[]).slice(0,LIMIT-2))if(typeof id==='string'&&id!==peerNode.id&&!mesh.has(id)&&mesh.size<LIMIT-1)bind(peerNode.connect(id,{reliable:true}),false);}
-      if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='offer'&&!offerer){const pc=makePC(p,false);await pc.setRemoteDescription(m.sdp);p.senders=pc.getTransceivers().map(t=>{t.direction='sendrecv';return t.sender;});await syncOne(p);for(const c of p.ice.splice(0))await pc.addIceCandidate(c);await pc.setLocalDescription(await pc.createAnswer());send(p,{kind:'answer',sdp:pc.localDescription.toJSON()});}if(m.kind==='answer'&&offerer&&p.pc){await p.pc.setRemoteDescription(m.sdp);for(const c of p.ice.splice(0))await p.pc.addIceCandidate(c);}if(m.kind==='ice'){if(p.pc?.remoteDescription)await p.pc.addIceCandidate(m.candidate);else if(p.ice.length<256)p.ice.push(m.candidate);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&p.pc?.connectionState==='connected'&&m.data){if(handleAdminMessage(p,m.data))return;const d={...m.data};if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
-    function makePC(p,offerer){const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});p.pc=pc;if(offerer)p.senders=['audio','video','video','audio'].map(k=>pc.addTransceiver(k,{direction:'sendrecv'}).sender);pc.onicecandidate=e=>{if(e.candidate)send(p,{kind:'ice',candidate:e.candidate.toJSON()});};pc.ontrack=e=>{const i=pc.getTransceivers().indexOf(e.transceiver);if(i===0)attachRemoteAudioElement(p.id,e.track);if(i===1)remoteStreamMap.set(p.id,new MediaStream([e.track]));if(i===2)p.screen=new MediaStream([e.track]);if(i===3)attachRemoteAudioElement(p.id+":screen",e.track);applyState(p);};pc.onconnectionstatechange=()=>{if(mesh.get(p.id)!==p)return;if(pc.connectionState==='connected'){clearTimeout(p.timer);upsertRemoteParticipant({identity:p.id,name:p.name});applyState(p);syncPeerTracks().catch(console.warn);if(peerNode.id===roleOwner)sendAdminState(p);meshStatus();}else if(pc.connectionState==='failed')drop(p);else if(pc.connectionState==='disconnected'){clearTimeout(p.timer);p.timer=setTimeout(()=>{if(pc.connectionState!=='connected')drop(p);},15000);}};return pc;}
+      if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(handleAdminMessage(p,m.data))return;const d={...m.data};if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
+    function mediaInput(){
+      if(!mediaPlaceholders){const ctx=new AudioContext();const audio=()=>ctx.createMediaStreamDestination().stream.getAudioTracks()[0];const video=()=>{const c=document.createElement('canvas');c.width=320;c.height=180;c.getContext('2d').fillRect(0,0,320,180);return c.captureStream(1).getVideoTracks()[0];};mediaPlaceholders={ctx,tracks:[audio(),video(),video(),audio()]};}
+      const live=[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getAudioTracks()[0]:null];return new MediaStream(mediaPlaceholders.tracks.map((t,i)=>live[i]||t));
+    }
+    function attachMediaCall(p,call){p.mediaCall=call;call.on('error',e=>peerStatus('Conexão: '+e.message));call.on('close',()=>{if(mesh.get(p.id)===p){p.mediaCall=null;peerStatus('Conexão de mídia encerrada');}});call.on('stream',stream=>{const a=stream.getAudioTracks(),v=stream.getVideoTracks();if(a[0])attachRemoteAudioElement(p.id,a[0]);if(a[1])attachRemoteAudioElement(p.id+':screen',a[1]);if(v[0])remoteStreamMap.set(p.id,new MediaStream([v[0]]));if(v[1])p.screen=new MediaStream([v[1]]);applyState(p);});}
+    function finishMediaCall(p){const pc=p.mediaCall.peerConnection;if(!pc)return;p.pc=pc;const update=()=>{if(mesh.get(p.id)!==p)return;if(peerPCConnected(pc)){clearTimeout(p.timer);const ts=pc.getTransceivers();const a=ts.filter(t=>t.receiver.track.kind==='audio'),v=ts.filter(t=>t.receiver.track.kind==='video');p.senders=[a[0]?.sender,v[0]?.sender,v[1]?.sender,a[1]?.sender];if(p.senders.every(Boolean))syncOne(p).catch(console.warn);else p.senders=[];if(peerNode.id===roleOwner)sendAdminState(p);meshStatus();}else if(pc.connectionState==='failed')peerStatus('Conexão de mídia indisponível. Tente entrar novamente.');};pc.addEventListener('connectionstatechange',update);update();}
 
 
     let roleOwner='',coHosts=new Set();
@@ -5262,7 +5310,7 @@ const status=makeEl('p',null,'Google Drive desconectado');const buttons=makeEl('
 function reset(){token='';owner='';expires=0;folder='';subfolders={};list.replaceChildren();status.textContent='Google Drive desconectado'}
 async function api(path,options={}){if(!connected())throw Error('Conecte novamente o Google Drive.');const u=uid(),t=token;const r=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+t}});if(uid()!==u||token!==t)throw Error('Conta alterada.');if(!r.ok)throw Error('Google Drive: '+r.status);return r.json()}
 async function ensureFolder(name,parent){const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = '"+name+"'"+(parent?` and '${parent}' in parents`:" and 'root' in parents");const a=await api('drive/v3/files?'+new URLSearchParams({q,fields:'files(id,name)'}));return a.files?.[0]?.id||(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',...(parent?{parents:[parent]}:{})})})).id}
-async function getFolder(){if(!folder)folder=await ensureFolder('Gravações do NetoMeet');for(const name of ['Salvamentos automáticos','Fragmentos','Gravações finalizadas'])if(!subfolders[name])subfolders[name]=await ensureFolder(name,folder);return folder}
+async function getFolder(){if(!folder)folder=await ensureFolder('NetoMeet – Gravações');for(const name of ['Salvamentos automáticos','Fragmentos','Gravações finalizadas'])if(!subfolders[name])subfolders[name]=await ensureFolder(name,folder);return folder}
 async function show(){if(!connected())return reset();list.replaceChildren();await getFolder();for(const f of [folder,...Object.values(subfolders)]){let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime,mimeType)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){if(x.mimeType==='application/vnd.google-apps.folder')continue;const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};row.append(link,rename);list.append(row)}page=a.nextPageToken||''}while(page);}status.textContent='Google Drive conectado';}
 connect.onclick=()=>{if(!uid())return openAuthModal('login');if(!window.google?.accounts?.oauth2)return status.textContent='Google indisponível. Recarregue a página.';const u=uid();reset();google.accounts.oauth2.initTokenClient({client_id:clientId,scope:'https://www.googleapis.com/auth/drive.file',callback:async r=>{if(r.error||uid()!==u)return status.textContent='Autorização não concluída';token=r.access_token;owner=u;expires=Date.now()+Number(r.expires_in||3600)*1000-30000;try{await show();await renderRecordingsSection()}catch(e){status.textContent=e.message}},error_callback:e=>status.textContent='Autorização interrompida: '+e.type}).requestAccessToken({prompt:'select_account consent'})};
 disconnect.onclick=()=>{if(busy)return;const t=token;reset();if(t)google.accounts.oauth2.revoke(t,()=>{});renderRecordingsSection()};refresh.onclick=()=>renderRecordingsSection();
@@ -5272,5 +5320,11 @@ const logout=signOutUserAccount;signOutUserAccount=function(...a){reset();return
 const stop=stopCompositionRecording;stopCompositionRecording=async function(...a){const rec=await stop(...a);if(rec&&connected()){const records=await idbGetAllRecordings();const owned=records.find(x=>x.id===rec.id);if(owned)await upload(owned)}return rec};
 const links=makeEl('div','nm-legal-links');for(const [name,url] of [['Privacidade','privacy.html'],['Termos','terms.html']]){const a=makeEl('a',null,name);a.href=url;a.target='_blank';a.rel='noopener';a.style.marginRight='12px';links.append(a)}document.getElementById('sec-meetings').append(links);
 })();</script>
-</body>
+<style id="nm-accessible-refresh">
+.nm-welcome{background:var(--fundo);color:var(--texto);border:1px solid var(--borda);box-shadow:0 8px 30px #7400bc0c}.nm-welcome p,.nm-welcome small{color:var(--muted)}.nm-action{background:var(--superficie);color:var(--texto);border:1px solid var(--borda);min-height:112px}.nm-action svg{stroke:#8000db;width:32px;height:32px}.theme-dark .nm-action svg{stroke:#c58aff}.nm-action:hover{background:var(--superficie-2);border-color:#9a48ed;transform:translateY(-3px)}.nm-action strong{font-size:17px}.nm-action small{font-size:14px;line-height:1.45}.nm-action,.rail-item,.btn-primary,.btn-secondary,.icon-btn{transition:transform .2s ease,background-color .2s,color .2s,box-shadow .2s}.nm-action:active,.rail-item:active,button:active{transform:scale(.96)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a65aff;outline-offset:3px}.nm-action,.info-card,.nm-welcome{animation:nmFreshIn .32s ease both}.nm-action:nth-child(2){animation-delay:.06s}.nm-action:nth-child(3){animation-delay:.12s}@keyframes nmFreshIn{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}.nm-signed [onclick*="openAuthModal('login')"]{display:none!important}#modeBadge,#lobbyModeBadge,#activeRoomModeBadge{display:none!important}.nm-join-box input{font-size:16px}.btn-primary,.btn-secondary{min-height:44px}.day-cell{cursor:pointer}.day-cell:hover{transform:translateY(-2px)}
+@media(max-width:760px){.nm-welcome{padding:16px}.nm-action{min-height:78px;padding:14px;grid-template-columns:38px minmax(0,1fr)}.nm-action strong{font-size:17px}.nm-action small{font-size:14px}.rail-item{min-height:52px}.rail-item span{font-size:12px}.info-card{overflow-wrap:anywhere}.modal-card{max-width:100%;max-height:90dvh;overflow:auto}input,select,textarea{font-size:16px!important}.nm-tool-label{font-size:12px}.icon-btn{min-width:44px;min-height:44px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style><script>
+(()=>{const sync=syncProfileUI;syncProfileUI=function(...a){const r=sync(...a);document.body.classList.toggle('nm-signed',!!currentAuthUser?.uid);return r;};syncProfileUI();const mq=matchMedia('(prefers-color-scheme: dark)');const update=()=>{if(appState.profile.theme==='auto')document.body.classList.toggle('theme-dark',mq.matches);};if(mq.addEventListener)mq.addEventListener('change',update);else mq.addListener(update);update();})();
+</script></body>
 </html>
