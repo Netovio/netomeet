@@ -427,7 +427,18 @@
 .nm-easy-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.nm-join-box:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.nm-join-box label{grid-column:1/-1;font-weight:600}.nm-join-box input{min-width:0;font-size:16px}.nm-advanced{border:1px solid var(--borda);border-radius:12px;padding:12px;margin:12px 0}.nm-advanced summary{cursor:pointer;font-weight:600;padding:6px 0}.nm-advanced[open] summary{margin-bottom:12px}.nm-lobby-help{font-size:14px;line-height:1.5;margin:10px 0}.nm-action strong{font-size:17px}.nm-action small{font-size:14px;line-height:1.4}.nm-tool-label{font-size:12px}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #b678ff;outline-offset:3px}.nm-large .nm-action strong,.nm-large .section-head h3{font-size:21px}.nm-large .nm-action small,.nm-large .nm-tool-label,.nm-large .rail-item span,.nm-large .nm-lobby-help{font-size:16px}.nm-large button,.nm-large input,.nm-large select{font-size:16px}.nm-large .nm-tool{white-space:normal;text-align:center}.nm-large #appModalBody{font-size:18px;line-height:1.6}.nm-large .controls-cluster{flex-wrap:wrap}.nm-large .room-bottom{flex-wrap:wrap}.nm-large .nm-action{min-height:100px}.nm-large .nm-tool .round-btn{min-width:44px;min-height:44px}
 @media(max-width:760px){.nm-actions{grid-template-columns:1fr!important;gap:8px}.nm-action{display:grid;grid-template-columns:32px minmax(0,1fr);padding:12px;gap:4px 12px;align-items:center}.nm-action svg{grid-row:1/3}.nm-action small{grid-column:2}.nm-welcome{padding:16px}.nm-easy-links button{flex:1;min-height:44px}.nm-join-box:not([hidden]){grid-template-columns:1fr}.nm-join-box button{min-height:44px}.nm-advanced summary{min-height:44px}.nm-tool-label{white-space:normal;text-align:center}.rail-item{min-height:48px}.lobby-container{max-width:100%;box-sizing:border-box}.nm-large .controls-cluster{grid-template-columns:repeat(3,minmax(0,1fr))!important}.nm-large .right-actions .icon-btn{font-size:14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
-</style></head>
+</style><style id="nm-theme-fix">
+html { background: #000; }
+body, #homeApp, .home-shell, .main-stage, #sec-meetings { background-color: var(--fundo); color: var(--texto); }
+#homeApp { min-height: 100dvh; }
+#sec-meetings { padding-bottom: 20px; }
+.nm-legal-links { display:flex; flex-wrap:wrap; gap:16px; padding:16px 0 8px; }
+.nm-legal-links a { color:var(--muted); text-decoration:none; font-size:13px; }
+.nm-legal-links a:hover { color:var(--roxo); text-decoration:underline; }
+body.theme-dark .mode-chip:not(.online) { color:#c58aff; }
+body.theme-dark .rail-item.active { color:#c58aff; }
+</style>
+</head>
 <body>
   <!-- Contêiner invisível para elementos <audio> remotos independentes -->
   <div id="remoteAudioBank" class="hidden" aria-hidden="true"></div>
@@ -2171,6 +2182,7 @@
     }
 
     function cancelWaitingRequest() {
+      closePeerRoom(); clearInterval(callTimerId); clearInterval(statsTimerId); document.getElementById("callRoomScreen").classList.add("hidden");
       document.getElementById("waitingRoomScreen").classList.add("hidden");
       document.getElementById("lobbyScreen").classList.remove("hidden");
     }
@@ -5158,7 +5170,17 @@
         hostId=owner;roleOwner=owner;coHosts=new Set();
         listen(inbox,'child_added',snap=>{const v=snap.val();if(!active()||!v?.from)return;const l=links.get(v.from);if(!l)return;l.deliver(v.message);snap.ref.remove().catch(console.warn);});
         const admit=async()=>{await own.onDisconnect().remove();await inbox.onDisconnect().remove();await own.set(true);listen(root.child('members'),'value',snap=>{if(!active())return;const ids=Object.keys(snap.val()||{});for(const p of [...mesh.values()])if(!ids.includes(p.id))drop(p);for(const remote of ids)if(remote!==id&&!mesh.has(remote))bind(makeLink(remote),id<remote);inbox.once('value').then(s=>s.forEach(c=>{const v=c.val(),l=links.get(v?.from);if(l){l.deliver(v.message);c.ref.remove().catch(console.warn);}}));meshStatus();});};
-        if(host){await admit();listen(root.child('waiting'),'child_added',snap=>{if(!active())return;const uid=snap.key;if(currentMeeting.locked){snap.ref.update({status:'denied'});return;}if(snap.val()?.status!=='pending')return;const ok=confirm('Admitir '+String(snap.val().name||'Participante')+' na reunião?');snap.ref.update({status:ok?'accepted':'denied'});});}else{const wait=root.child('waiting/'+id);await wait.onDisconnect().remove();await wait.set({name:(appState.profile.name||'Participante').slice(0,100),status:'pending'});peerStatus('Aguardando autorização do anfitrião…');let admitted=false;listen(wait,'value',async snap=>{if(!active()||admitted)return;const status=snap.val()?.status;if(status==='accepted'){admitted=true;await admit();await wait.remove();}else if(status==='denied'){peerStatus('Entrada recusada pelo anfitrião');}});listen(root.child('owner'),'value',snap=>{if(active()&&!snap.exists()){peerStatus('Reunião encerrada');closePeerRoom();}});}
+        if(host){await admit();
+          const panel=document.createElement('aside');panel.id='nmAdmissionPanel';panel.style.cssText='position:fixed;top:75px;right:12px;z-index:9999;width:min(340px,calc(100vw - 24px));max-height:65vh;overflow:auto;background:#19151f;color:white;border:1px solid #9145e8;border-radius:16px;padding:14px;box-shadow:0 8px 30px #0009';document.body.append(panel);stops.push(()=>panel.remove());
+          listen(root.child('waiting'),'value',snap=>{if(!active())return;const pending=[];snap.forEach(c=>{if(c.val()?.status==='pending')pending.push(c)});panel.replaceChildren();panel.hidden=!pending.length;if(!pending.length)return;
+            const title=document.createElement('strong');title.textContent='Sala de espera ('+pending.length+')';panel.append(title);
+            const button=(label,fn)=>{const el=document.createElement('button');el.className='btn-secondary';el.textContent=label;el.style.margin='6px';el.onclick=async()=>{try{await fn()}catch(e){peerStatus('Firebase: '+e.message)}};return el;};
+            const decide=(c,status)=>c.ref.child('status').transaction(v=>v==='pending'?status:undefined);
+            panel.append(button('Admitir todos',()=>Promise.all(pending.map(c=>decide(c,'accepted')))));
+            for(const c of pending){const row=document.createElement('div');const name=document.createElement('p');name.textContent=c.val().name||'Participante';row.append(name,button('Admitir',()=>decide(c,'accepted')),button('Recusar',()=>decide(c,'denied')));panel.append(row);}
+          });
+        }else{const wait=root.child('waiting/'+id);const call=document.getElementById('callRoomScreen');call.classList.add('hidden');showWaitingRoomScreen(appState.profile.name||'Participante');const msg=document.getElementById('waitingStatusMessage');msg.textContent='Aguardando autorização do anfitrião…';await wait.onDisconnect().remove();await wait.set({name:(appState.profile.name||'Participante').slice(0,100),status:'pending'});let admitted=false;listen(wait,'value',async snap=>{if(!active()||admitted)return;const status=snap.val()?.status;if(status==='accepted'){admitted=true;try{await admit();if(!active())return;document.getElementById('waitingRoomScreen').classList.add('hidden');call.classList.remove('hidden');callStartTimestamp=Date.now();await wait.remove();}catch(e){msg.textContent='Erro Firebase: '+e.message;}}else if(status==='denied'){msg.textContent='Entrada recusada pelo anfitrião';}});listen(root.child('owner'),'value',snap=>{if(active()&&!snap.exists()){msg.textContent='Reunião encerrada';closePeerRoom();}});}
+
       }catch(e){if(active())peerStatus('Erro Firebase: '+e.message);}
     }
     function bind(link,offerer){if(mesh.has(link.peer)){link.close();return;}const p={id:link.peer,link,pc:null,senders:[],ice:[],name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();p.timer=setTimeout(()=>{if(alive()&&!peerPCConnected(p.pc)){drop(p);peerStatus('Tempo de conexão excedido');}},30000);
@@ -5271,7 +5293,7 @@ async function upload(rec){if(busy)return;if(!connected())return status.textCont
 const render=renderRecordingsSection;renderRecordingsSection=async function(){await render();if(!connected()){reset();return}try{await show();const records=await idbGetAllRecordings();const pending=makeEl('div');for(const rec of records){const b=makeEl('button','btn-primary','Enviar ao Drive: '+rec.title);b.onclick=()=>upload(rec);pending.append(b)}list.prepend(pending)}catch(e){status.textContent=e.message}};
 const logout=signOutUserAccount;signOutUserAccount=function(...a){reset();return logout(...a)};const sync=syncProfileUI;syncProfileUI=function(...a){if(owner&&owner!==uid())reset();return sync(...a)};
 const stop=stopCompositionRecording;stopCompositionRecording=async function(...a){const rec=await stop(...a);if(rec&&connected()){const records=await idbGetAllRecordings();const owned=records.find(x=>x.id===rec.id);if(owned)await upload(owned)}return rec};
-const links=makeEl('div');for(const [name,url] of [['Privacidade','privacy.html'],['Termos','terms.html']]){const a=makeEl('a',null,name);a.href=url;a.target='_blank';a.rel='noopener';a.style.marginRight='12px';links.append(a)}document.getElementById('sec-meetings').append(links);
+const links=makeEl('div','nm-legal-links');for(const [name,url] of [['Privacidade','privacy.html'],['Termos','terms.html']]){const a=makeEl('a',null,name);a.href=url;a.target='_blank';a.rel='noopener';a.style.marginRight='12px';links.append(a)}document.getElementById('sec-meetings').append(links);
 })();</script>
 </body>
 </html>
