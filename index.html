@@ -761,8 +761,8 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
             <canvas id="lobbyEffectCanvas" class="hidden"></canvas>
             <div id="lobbyAvatarEl" class="avatar-circle">U</div>
             <div class="preview-overlay-controls">
-              <button id="lobbyMicToggle" class="round-btn is-off" title="Alternar microfone" onclick="toggleLobbyMic()">🎤</button>
-              <button id="lobbyCamToggle" class="round-btn is-off" title="Alternar câmera" onclick="toggleLobbyCam()">📷</button>
+              <button id="lobbyMicToggle" class="round-btn is-off" title="Alternar microfone" onclick="toggleLobbyMic()"><svg class="nm-lobby-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/><path class="nm-off-slash" d="M2 2l20 20"/></svg></button>
+              <button id="lobbyCamToggle" class="round-btn is-off" title="Alternar câmera" onclick="toggleLobbyCam()"><svg class="nm-lobby-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/><path class="nm-off-slash" d="M2 2l20 20"/></svg></button>
               
             </div>
           </div>
@@ -836,8 +836,8 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           <video id="waitingVideoEl" autoplay playsinline muted class="hidden"></video>
           <div id="waitingAvatarEl" class="avatar-circle">U</div>
           <div class="preview-overlay-controls">
-            <button class="round-btn" title="Alternar microfone" onclick="toggleLobbyMic()">🎤</button>
-            <button class="round-btn" title="Alternar câmera" onclick="toggleLobbyCam()">📷</button>
+            <button class="round-btn" title="Alternar microfone" onclick="toggleLobbyMic()"><svg class="nm-lobby-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/><path class="nm-off-slash" d="M2 2l20 20"/></svg></button>
+            <button class="round-btn" title="Alternar câmera" onclick="toggleLobbyCam()"><svg class="nm-lobby-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/><path class="nm-off-slash" d="M2 2l20 20"/></svg></button>
           </div>
         </div>
         <button class="btn-danger" style="margin-top:12px;" onclick="cancelWaitingRequest()">Cancelar solicitação</button>
@@ -859,11 +859,11 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
       <div class="room-top-group">
         <button id="waitingQueuePill" class="btn-primary hidden" style="padding:6px 12px; font-size:12px;" onclick="openHostControlsModal()">⏳ Solicitações (<span id="waitingQueueCount">0</span>)</button>
         <button class="round-btn" style="width:auto; padding:0 12px; border-radius:999px; gap:6px; font-size:12.5px;" title="Participantes" onclick="toggleRoomDrawer('participants')">
-          <span>👥</span>
+          <img class="nm8-header-icon" alt="" src="data:image/png;base64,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">
           <span id="liveParticipantsCount">1</span>
         </button>
         <button class="round-btn" style="width:auto; padding:0 12px; border-radius:999px; gap:6px; font-size:12.5px;" title="Chat da reunião" onclick="toggleRoomDrawer('chat')">
-          <span>💬</span>
+          <img class="nm8-header-icon" alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAACvUlEQVR4nO3cMW4UMRQG4N+IHk5An0MsNQXcIhKKIqXbHGK3QCjJooVjhCJ1cgh6TkBO8FLgiEBWzPM8P78Zz//Vsx6vf8/Y6yctQERERERERERES5G0F4rICsAHAK/8utOFewDXKaU7zcWqAERkA2Bt6dUCbVNK50MXDQaQZ/5tlS4tz9uhJ+GFopH3lTqzRINjpwngdYWOLNXg2GkCIEcMINhL4+d/AFBttzq2AnA09sPWAO5SSh+NbcyaiOxhCICvoGAMIBgDCMYAgjGAYAwgGAMIxgCCMYBgDCAYAwhmPQtSm1FNuaima9UkgBnWlNcioqrpWrm/gvLMn9PgP1rnvrtqsQbMuabs3ncuwsFaBPC9wT28uPfdPYC8m9h638fBtsVOqMkuKKV0LiLX4Db0mWa/A/IXWnoB/xkuwsEYQDAGEIwBBGMAwRhAMAYQrMd6QNMfUla91gOanedb9VwPaHKeb9V7PWDytQguwsF6rwdMvhbRcz2gyXm+VY/1AG5DD2E94DAuwsEYQDAGEIwBBGMAwRhAMAYQzPo7YJX/K8Ei5IdTxfqE74mriOyljc8iov4TQcP3SfleLQxOzim9gs4AfBURtz7lgC/yvSZhSgEAwDGAvUcITwb/tHbbFpov+su9F387BnBZ83WU27pC+8EfHDtNABFn6icArmqE8GTwT8y9Kldn7ERk02jR+tfOEoL8XnB3QX3faPoY+dfFbwC8U1z3BcBpSklKGpeymX8D4GdJ+/8xj3pEnp0Xytn0TQoW5tz2pbJt153XpHmEwMEvVDMEDv5INULg4BtZQuDgVzImBA5+ZVK2d98VXut+2NcFKXsSNDjzS1UMgYM/ltiPEvjasTI8CZz5tYx4Ejjzayt4EjjzvShC4OB7yyF8OjD4TYr6tc2uw4/kT30CmMP5OxERERERUfYAhoDlGr3ZLioAAAAASUVORK5CYII=">
           <span id="unreadChatCounter" class="hidden">0</span>
         </button>
       </div>
@@ -965,6 +965,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         <div class="nm-tool"><button id="roomHandBtn" class="round-btn" title="Levantar mão (Ctrl + Alt + H)" onclick="toggleHandState()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V5a2 2 0 0 1 4 0v6-8a2 2 0 0 1 4 0v8-5a2 2 0 0 1 4 0v10a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-3l-4-6a2 2 0 0 1 3-2z"/></svg></button><span class="nm-tool-label">Mão</span></div>
         <div class="nm-tool"><button id="roomChatBtn" class="round-btn" title="Chat (Ctrl + Alt + C)" onclick="toggleRoomDrawer('chat')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H3v13h5l4 4 4-4h5z"/><path d="M7 9h10m-10 4h6"/></svg></button><span class="nm-tool-label">Chat</span></div>
         <div class="nm-tool"><button id="roomPeopleBtn" class="round-btn" title="Participantes (Ctrl + Alt + P)" onclick="toggleRoomDrawer('participants')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/></svg></button><span class="nm-tool-label">Pessoas</span></div>
+        <div class="nm-tool nm8-mobile-exit"><button class="round-btn nm8-hangup" title="Sair da chamada" aria-label="Sair da chamada" onclick="openLeaveMeetingModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15v-3a2 2 0 0 1 1-2 17 17 0 0 1 16 0 2 2 0 0 1 1 2v3a1 1 0 0 1-1 1l-4-1v-4a12 12 0 0 0-8 0v4l-4 1a1 1 0 0 1-1-1z"/></svg></button><span class="nm-tool-label">Sair da chamada</span></div>
         <div class="nm-tool"><button id="roomMoreBtn" class="round-btn" title="Mais opções" onclick="openMoreOptionsMenu(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button><span class="nm-tool-label">Mais</span></div>
       </div>
 
@@ -1272,6 +1273,15 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
     }
 
     /* ==================== INDEXEDDB PARA GRAVAÇÕES PERSISTENTES ==================== */
+
+    // Recuperação incremental: cada fragmento é gravado uma única vez.
+    const nmActiveBackups = new Set();
+    function nmBackupDb(){return new Promise((ok,no)=>{const r=indexedDB.open('NetoMeetRecordingRecovery',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('sessions',{keyPath:'id'});d.createObjectStore('chunks',{keyPath:['id','seq']}).createIndex('session','id');};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+    async function nmBackupWrite(meta,chunk){const db=await nmBackupDb();try{await new Promise((ok,no)=>{const t=db.transaction(['sessions','chunks'],'readwrite');t.objectStore('sessions').put(meta);t.objectStore('chunks').put(chunk);t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error);});}finally{db.close();}}
+    async function nmBackupRead(store,id){const db=await nmBackupDb();try{return await new Promise((ok,no)=>{const st=db.transaction(store).objectStore(store);const r=id?st.index('session').getAll(id):st.getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}finally{db.close();}}
+    async function nmBackupClear(id){const db=await nmBackupDb();try{await new Promise((ok,no)=>{const t=db.transaction(['sessions','chunks'],'readwrite');t.objectStore('sessions').delete(id);const r=t.objectStore('chunks').index('session').openKeyCursor(IDBKeyRange.only(id));r.onsuccess=()=>{const c=r.result;if(c){t.objectStore('chunks').delete(c.primaryKey);c.continue();}};t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error);});}finally{db.close();}}
+    let nmRecoveryBusy=false;
+    async function nmRecoverRecordings(){const uid=currentAuthUser?.uid;if(!uid||nmRecoveryBusy)return;nmRecoveryBusy=true;try{const existing=await idbGetAllRecordings();for(const m of await nmBackupRead('sessions')){if(m.ownerUid!==uid||nmActiveBackups.has(m.id)||Date.now()-(m.updatedAt||m.createdAt)<30000||currentAuthUser?.uid!==uid)continue;if(navigator.locks&&(await navigator.locks.query()).held.some(l=>l.name==='nm-recording-'+m.id))continue;if(existing.some(r=>r.id===m.id)){await nmBackupClear(m.id);continue;}const parts=(await nmBackupRead('chunks',m.id)).sort((a,b)=>a.seq-b.seq);const contiguous=[];for(const c of parts){if(c.seq!==contiguous.length)break;contiguous.push(c);}if(!contiguous.length||currentAuthUser?.uid!==uid)continue;const blob=new Blob(contiguous.map(c=>c.blob),{type:m.mimeType});await idbPutRecording({...m,title:m.title+' – recuperada',status:'Recuperada após interrupção',storageType:'Neste dispositivo',folder:'Salvamentos automáticos',sizeBytes:blob.size,blob});await nmBackupClear(m.id);pushNotification('gravacao','Gravação recuperada','Uma gravação interrompida está disponível em Gravações.');}}catch(e){console.warn('Recuperação pendente',e);}finally{nmRecoveryBusy=false;}}
     function openRecordingsDb() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) {
@@ -3033,7 +3043,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
       peopleTiles.forEach((p) => {
         if (query && !p.name.toLowerCase().includes(query)) return;
         const row = makeEl("div", "info-card");
-        row.style.background = "#242424"; row.style.borderColor = "#3A3A3A"; row.style.color = "#FFFFFF";
+        row.classList.add("nm-person-row");
         row.appendChild(makeEl("span", null, `${p.name} • ${p.muted ? "Mudo" : "Ativo"}`));
         const act = makeEl("button", "btn-secondary", appState.layout.pinnedId === p.id ? "Desafixar" : "Fixar");
         act.onclick = () => {
@@ -3255,18 +3265,15 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         const chosen = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) || { mime: "", ext: "webm" };
 
         compChunks = [];
-        const checkpointId=crypto.randomUUID(), checkpointOwner=currentAuthUser?.uid, checkpointTitle=currentMeeting.title, checkpointCode=currentMeeting.code;let checkpointAt=0;
-        const activeRecorder = chosen.mime
-          ? new MediaRecorder(finalStream, { mimeType: chosen.mime })
-          : new MediaRecorder(finalStream);
-        compRecorder = activeRecorder;activeRecorder.nmCheckpointId=checkpointId;
-        compIsPaused = false;
-
-        activeRecorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) {compChunks.push(ev.data);if(Date.now()-checkpointAt>=30000&&currentAuthUser?.uid===checkpointOwner&&checkpointOwner){checkpointAt=Date.now();const blob=new Blob(compChunks,{type:activeRecorder.mimeType||'video/webm'});idbPutRecording({id:checkpointId,title:(checkpointTitle||checkpointCode)+' – recuperação',roomCode:checkpointCode,date:getDateKey(new Date()),time:'',duration:'',sizeBytes:blob.size,createdAt:Date.now(),ext:blob.type.includes('mp4')?'mp4':'webm',mimeType:blob.type,folder:'Salvamentos automáticos',status:'Parcial',blob}).catch(console.warn);}}
-        };
-
-        activeRecorder.start(1000);
+        const checkpointId=crypto.randomUUID(), checkpointOwner=currentAuthUser?.uid;
+        const activeRecorder = chosen.mime ? new MediaRecorder(finalStream,{mimeType:chosen.mime}) : new MediaRecorder(finalStream);
+        compRecorder=activeRecorder;activeRecorder.nmCheckpointId=checkpointId;activeRecorder.nmOwner=checkpointOwner;compIsPaused=false;
+        const started=Date.now();const mime=activeRecorder.mimeType||'video/webm';
+        const meta={id:checkpointId,ownerUid:checkpointOwner,title:currentMeeting.title||'Reunião '+currentMeeting.code,roomCode:currentMeeting.code,date:getDateKey(new Date()),time:new Date().toLocaleTimeString('pt-BR'),createdAt:started,hostName:`${appState.profile.name} ${appState.profile.lastName}`.trim(),mimeType:mime,ext:mime.includes('mp4')?'mp4':'webm',duration:'00:00'};
+        nmActiveBackups.add(checkpointId);if(navigator.locks){let release;const hold=new Promise(r=>release=r);activeRecorder.nmReleaseLock=release;navigator.locks.request('nm-recording-'+checkpointId,()=>hold).catch(console.warn);}navigator.storage?.persist?.().catch(()=>{});
+        let seq=0, warned=false;activeRecorder.nmBackupQueue=Promise.resolve();
+        activeRecorder.ondataavailable=ev=>{if(!ev.data?.size)return;compChunks.push(ev.data);const n=seq++;const elapsed=Math.floor(compSeconds);const snapshot={...meta,updatedAt:Date.now(),duration:String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')};activeRecorder.nmBackupQueue=activeRecorder.nmBackupQueue.then(()=>nmBackupWrite(snapshot,{id:checkpointId,seq:n,blob:ev.data})).catch(e=>{if(!warned){warned=true;pushNotification('gravacao','Proteção da gravação indisponível','Não foi possível salvar uma parte da gravação. Confira o espaço disponível.');}console.warn(e);});};
+        activeRecorder.start(5000);
         compSeconds = 0;
         let lastRecTick = performance.now();
         const pill = document.getElementById("recStatusPill");
@@ -3350,7 +3357,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
             const durationText = document.getElementById("recElapsedEl").textContent || "00:00";
 
             const record = {
-              id: crypto.randomUUID(),
+              id: localRecRef.nmCheckpointId || crypto.randomUUID(),
               title: currentMeeting.title || `Reunião ${currentMeeting.code}`,
               roomCode: currentMeeting.code,
               date: getDateKey(new Date()),
@@ -3370,8 +3377,10 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
               blob
             };
 
+            await localRecRef.nmBackupQueue;
+            if(currentAuthUser?.uid!==localRecRef.nmOwner)throw Error("Conta alterada");
             await idbPutRecording(record);
-            if(localRecRef.nmCheckpointId)await idbDeleteRecording(localRecRef.nmCheckpointId).catch(console.warn);
+            if(localRecRef.nmCheckpointId)await nmBackupClear(localRecRef.nmCheckpointId).catch(console.warn);
             pushNotification("gravacao", "Gravação salva", `${record.title} (${record.duration}) salva no IndexedDB.`);
             releaseRecordingResources();
             compRecorder = null;
@@ -3381,7 +3390,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
             console.error("Erro ao salvar gravação no IndexedDB:", err);
             compRecorder = null;
             resolve(null);
-          }
+          } finally {localRecRef.nmReleaseLock?.();nmActiveBackups.delete(localRecRef.nmCheckpointId);}
         };
 
         localRecRef.stop();
@@ -3390,6 +3399,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
 
     /* ==================== CENTRAL DE GRAVAÇÕES (BIBLIOTECA PERSISTENTE) ==================== */
     async function renderRecordingsSection() {
+      await nmRecoverRecordings();
       const box = document.getElementById("recordingsCardsList");
       box.innerHTML = "";
 
@@ -4272,7 +4282,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
 
     /* ==================== ENCERRAMENTO E TELA PÓS-REUNIÃO ==================== */
     function openLeaveMeetingModal() {
-      const isAdmin = Boolean(currentMeeting.isHost || currentMeeting.isCoHost);
+      const isAdmin = Boolean(currentMeeting.isHost);
       const body = makeEl("p", null, isAdmin
         ? "Escolha como deseja encerrar sua participação ou finalizar a reunião para todos:"
         : "Deseja sair da reunião agora? Todos os dispositivos de câmera, microfone e tela serão desligados.");
@@ -5380,5 +5390,38 @@ body.nm-in-call #appModal:not(.hidden){position:fixed;inset:76px 16px 100px auto
 async function nmMoveSelf(key){if(!peerNode?.roomRef)return;const id=peerNode.id;await peerNode.roomRef.child('breakoutState').transaction(v=>{if(!v||(!nmCanManage()&&!v.freeMove)||(key&&!v.names?.[key]))return;v.groups={...v.groups,[id]:key};return v});}
 const nmOldHostPanel=openHostControlsModal;openHostControlsModal=function(){nmOldHostPanel();if(!nmCanManage())return;const l=makeEl('label');const c=document.createElement('input');c.type='checkbox';c.checked=nmFreeMove;c.onchange=async()=>{try{await peerNode.roomRef.child('breakoutState').transaction(v=>({...v,groups:v?.groups||{},names:v?.names||{},freeMove:c.checked}));}catch(e){c.checked=nmFreeMove;alert('Não foi possível salvar a permissão.')}};l.append(c,document.createTextNode(' Permitir que participantes escolham e troquem de sala'));document.getElementById('appModalBody').append(l)};
 const nmOldRooms=openBreakoutModal;openBreakoutModal=function(){if(nmCanManage()){nmOldRooms();const w=document.getElementById('appModalBody');w.firstElementChild?.classList.add('nm-room-panel');return}const w=makeEl('div','nm-room-panel');w.append(makeEl('strong',null,'Sua sala: '+(nmGroupNames[nmGroups[peerNode?.id]]||'Sala principal')));if(!nmFreeMove)w.append(makeEl('p',null,'Aguarde a autorização do anfitrião para trocar de sala.'));for(const [key,name] of [['','Sala principal'],...Object.entries(nmGroupNames)]){const row=makeEl('div','nm-break-room');row.append(makeEl('strong',null,name));const b=makeEl('button','btn-secondary',(nmGroups[peerNode?.id]||'')===key?'Nesta sala':'Entrar');b.disabled=!nmFreeMove||(nmGroups[peerNode?.id]||'')===key;b.onclick=async()=>{try{await nmMoveSelf(key);closeAppModal()}catch(e){alert('Não foi possível trocar de sala.')}};row.append(b);w.append(row)}document.getElementById('appModalFooter').replaceChildren();openModalNode('Salas simultâneas',w)};
-</script><script>function nmStatusIcon(kind){const el=makeEl('span','mini-pill');el.title=kind==='mic'?'Microfone desligado':'Câmera desligada';el.setAttribute('aria-label',el.title);el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(kind==='mic'?'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>':'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/>')+'<path d="M2 2l20 20" stroke="#f87171"/></svg>';return el}</script></body>
+</script><script>function nmStatusIcon(kind){const el=makeEl('span','mini-pill');el.title=kind==='mic'?'Microfone desligado':'Câmera desligada';el.setAttribute('aria-label',el.title);el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(kind==='mic'?'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>':'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-4v12l-5-4"/>')+'<path d="M2 2l20 20" stroke="#f87171"/></svg>';return el}</script><style>
+.nm-lobby-icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nm-off-slash{display:none}.is-off .nm-off-slash{display:block}
+body.nm-in-call #appModal:not(.hidden){--fundo:#191919;--superficie:#252525;--texto:#f5f5f5;--muted:#c5c5ce;--borda:#414147;inset:76px 16px 100px auto;width:min(420px,calc(100vw - 32px));color:var(--texto);color-scheme:dark}
+body.nm-in-call #appModal .modal-card{display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:0;background:var(--fundo)}
+body.nm-in-call #appModal .modal-header{flex:none;padding:16px 18px;margin:0;border-bottom:1px solid var(--borda);background:var(--fundo)}
+body.nm-in-call #appModalBody{overflow:auto;min-height:0;flex:1;padding:16px;overscroll-behavior:contain}
+body.nm-in-call #appModalFooter{flex:none;margin:0;padding:12px 16px}body.nm-in-call #appModalFooter:empty{display:none}
+body.nm-in-call #appModal .info-card{background:#252525;color:#f5f5f5;border-color:#414147}body.nm-in-call #appModal label,body.nm-in-call #appModal small{color:#d1d1da}body.nm-in-call #appModal input:not([type=checkbox]):not([type=radio]),body.nm-in-call #appModal textarea,body.nm-in-call #appModal select{background:#303036;color:#fff;border:1px solid #55555f;border-radius:10px;padding:10px;max-width:100%;min-width:0;box-sizing:border-box}body.nm-in-call #appModal input::placeholder,body.nm-in-call #appModal textarea::placeholder{color:#b5b5bf}body.nm-in-call #appModal input[type=checkbox]{accent-color:#a855f7}body.nm-in-call #appModal .btn-secondary{background:#35353d;color:#fff;border-color:#55555f}#appModal .modal-header .icon-btn{flex:none;width:36px;height:36px;border-radius:50%;color:inherit}
+body.nm-in-call.nm-panel-open #moreOptionsDropdown{display:none!important}body.nm-in-call #appModal.nm-leave:not(.hidden){inset:0;width:auto;background:#0009;pointer-events:auto;align-items:center;justify-content:center;padding:16px}body.nm-in-call #appModal.nm-leave .modal-card{width:min(480px,100%);max-height:85dvh}body.nm-in-call.nm-panel-open:has(#appModal.nm-leave) .room-middle{padding-right:0}
+@media(max-width:760px){body.nm-in-call #appModal:not(.hidden){inset:0;width:auto;background:#0009;pointer-events:auto;align-items:center;justify-content:center;padding:12px}body.nm-in-call #appModal .modal-card{width:min(480px,100%);max-height:85dvh}body.nm-in-call.nm-panel-open .room-middle{padding-right:0}}
+</style><script>
+(()=>{const modal=document.getElementById('appModal');const old=openModalNode;openModalNode=function(title,node){hideAllMenus();modal.classList.toggle('nm-leave',title==='Encerramento da Reunião');return old.call(this,title,node)};const close=closeAppModal;closeAppModal=function(){close.call(this);modal.classList.remove('nm-leave')};const menu=openMoreOptionsMenu;openMoreOptionsMenu=function(e){if(!modal.classList.contains('hidden'))closeAppModal();return menu.call(this,e)};})();
+</script><style>
+.nm8-header-icon{width:22px;height:22px;object-fit:contain;display:block;flex:none}.room-top button:has(.nm8-header-icon){display:flex;align-items:center;justify-content:center;min-width:42px}.nm8-mobile-exit{display:none!important}.nm8-hangup{background:#dc2626!important;color:white!important}
+body:not(.theme-dark) #callRoomScreen{background:#f8f7fb;color:#201c29;color-scheme:light}body:not(.theme-dark) #callRoomScreen .video-tile{background:#e9e5f0;border-color:#d8d2e4}body:not(.theme-dark) #callRoomScreen .video-tile.hand-up{border-color:#d97706}body:not(.theme-dark) #callRoomScreen .video-tile.speaking{border-color:#8b00ff}body:not(.theme-dark) #callRoomScreen .room-code-tag{color:#6500b5;background:#eee2ff}body:not(.theme-dark) #callRoomScreen .round-btn:not(.is-off):not(.is-active):not(.nm8-hangup),body:not(.theme-dark) #callRoomScreen .split-btn{background:#e9e5f0;color:#30263d}body:not(.theme-dark) #callRoomScreen .nm8-header-icon{filter:brightness(0) saturate(100%)}body:not(.theme-dark) #callRoomScreen .room-meta,body:not(.theme-dark) #callRoomScreen .arrow-btn{color:#51465e}body:not(.theme-dark) #callRoomScreen .room-drawer{background:#fff;color:#211b2c;border-color:#ddd5e8}body:not(.theme-dark) #callRoomScreen .hangup-btn{color:white}body:not(.theme-dark) #callRoomScreen .tile-label,body:not(.theme-dark) #callRoomScreen .mini-pill{color:white}
+body.nm-in-call:not(.theme-dark) #appModal:not(.hidden){--fundo:#fff;--superficie:#f4f1f8;--texto:#211b2c;--muted:#51465e;--borda:#ddd5e8;color-scheme:light}body.nm-in-call:not(.theme-dark) #appModal .modal-card,body.nm-in-call:not(.theme-dark) #appModal .info-card{background:var(--fundo);color:var(--texto);border-color:var(--borda)}body.nm-in-call:not(.theme-dark) #appModal label,body.nm-in-call:not(.theme-dark) #appModal small{color:#51465e}body.nm-in-call:not(.theme-dark) #appModal input:not([type=checkbox]):not([type=radio]),body.nm-in-call:not(.theme-dark) #appModal textarea,body.nm-in-call:not(.theme-dark) #appModal select{background:#f4f1f8;color:#211b2c;border-color:#ddd5e8}
+@media(max-width:760px){body.nm-in-call .controls-cluster .nm-tool:has(#roomRecBtn),body.nm-in-call .controls-cluster .nm-tool:has(#roomCcBtn){display:none!important}body.nm-in-call .controls-cluster .nm-tool:has(#roomHandBtn),body.nm-in-call .controls-cluster .nm8-mobile-exit{display:flex!important}body.nm-in-call .room-bottom .room-meta:has(.hangup-btn){display:none!important}body.nm-in-call .controls-cluster{width:100%;order:-1}body.nm-in-call .nm8-mobile-exit .nm-tool-label{white-space:normal;text-align:center;line-height:1.1}#moreOptionsDropdown [data-duplicate="always"][data-nm8-mobile="yes"]{display:flex!important}#moreOptionsDropdown [data-nm8-hand="yes"]{display:none!important}}
+</style><script>
+(()=>{for(const b of document.querySelectorAll('#moreOptionsDropdown button')){const a=b.getAttribute('onclick')||'';if(a.includes('openRecordingOptionsModal')||a.includes('toggleRoomCaptions'))b.dataset.nm8Mobile='yes';if(a.includes('toggleHandState'))b.dataset.nm8Hand='yes';}})();
+</script><style>
+#callRoomScreen{--nm-panel:#191919;--nm-field:#252525;--nm-line:#414147;--nm-ink:#f5f5f5;--nm-hint:#b8b8c5}
+body:not(.theme-dark) #callRoomScreen{--nm-panel:#fff;--nm-field:#f5f2fa;--nm-line:#ded8e8;--nm-ink:#211b2c;--nm-hint:#62586f}
+#roomDrawerEl{background:var(--nm-panel)!important;color:var(--nm-ink)!important;border-color:var(--nm-line)!important}
+#roomDrawerEl>div:first-child{border-color:var(--nm-line)!important}
+#roomDrawerEl input:not([type=file]),#roomDrawerEl select,#roomDrawerEl textarea,#roomDrawerEl .nm-person-row,#roomDrawerEl .bubble:not(.mine){background:var(--nm-field)!important;color:var(--nm-ink)!important;border-color:var(--nm-line)!important}
+#roomDrawerEl input::placeholder,#roomDrawerEl textarea::placeholder{color:var(--nm-hint)!important;opacity:1}
+#roomDrawerEl .btn-secondary{background:var(--nm-field)!important;color:var(--nm-ink)!important;border-color:var(--nm-line)!important}
+#roomDrawerEl .nm-person-row{gap:10px;flex-wrap:wrap}
+body:not(.theme-dark) #callRoomScreen .video-tile{background:#f0edf5;border-color:#ded8e8}
+body.nm-in-call:not(.theme-dark) #appModal .btn-secondary{background:#f4f1f8;color:#211b2c;border-color:#ddd5e8}
+body.nm-in-call:not(.theme-dark) #appModal input::placeholder,body.nm-in-call:not(.theme-dark) #appModal textarea::placeholder{color:#62586f}
+body:not(.theme-dark) #roomDrawerEl #raisedHandsQueueBox{background:#fff5df!important;color:#704300!important}
+</style><script>setInterval(()=>{if(currentAuthUser?.uid)nmRecoverRecordings();},15000);</script>
+</body>
 </html>
