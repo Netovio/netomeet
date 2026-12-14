@@ -1666,7 +1666,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         right.style.flexWrap = "wrap";
 
         if ((m.invitations || []).length > 0) {
-          const rsvpBtn = makeEl("button", "btn-secondary", "Convites / RSVP");
+          const rsvpBtn = makeEl("button", "btn-secondary", "Convites");
           rsvpBtn.onclick = () => openInvitationsStatusModal(m);
           right.appendChild(rsvpBtn);
         }
@@ -1686,7 +1686,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         const enterBtn = makeEl("button", "btn-primary", "Entrar");
         enterBtn.onclick = () => openLobby(m.code, m.title, m.hasPassword, m.waitingRoom, m.hostToken || "");
 
-        if(m.scheduledOnly){enterBtn.textContent="Iniciar";right.append(icsBtn,editBtn,cancelBtn,enterBtn);}else right.append(copyBtn, icsBtn, editBtn, cancelBtn, enterBtn);
+        if(m.scheduledOnly){enterBtn.textContent="Iniciar";right.append(copyBtn,icsBtn,editBtn,cancelBtn,enterBtn);}else right.append(copyBtn, icsBtn, editBtn, cancelBtn, enterBtn);
         card.append(left, right);
         listEl.appendChild(card);
       });
@@ -1817,7 +1817,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           </div>
         </div>
         <div class="field">
-          <label>Lembretes automáticos (selecione um ou mais)</label>
+          <label>Lembretes (envio automático indisponível sem servidor)</label>
           <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12.5px;">
             <label><input type="checkbox" class="schRemChk" value="1440" /> 24h antes</label>
             <label><input type="checkbox" class="schRemChk" value="60" checked /> 1h antes</label>
@@ -1829,7 +1829,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         </div>
         <div style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;">
           <label style="display:flex; align-items:center; gap:6px;"><input id="schWaiting" type="checkbox" checked /> Sala de espera</label>
-          <label style="display:flex; align-items:center; gap:6px;"><input id="schRsvp" type="checkbox" checked /> Confirmação de presença (RSVP)</label>
+          <label style="display:flex; align-items:center; gap:6px;"><input id="schRsvp" type="checkbox" checked /> Solicitar confirmação por resposta ao e-mail</label>
           <label style="display:flex; align-items:center; gap:6px;"><input id="schAuthOnly" type="checkbox" /> Somente usuários autenticados</label>
         </div>
         <p id="schFeedbackMsg" style="margin-top:10px; font-size:12.5px;"></p>
@@ -1867,9 +1867,9 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        const rawEntries = rawGuests.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+        const rawEntries = [...new Set(rawGuests.split(/[\n,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean))];
         const invitations = rawEntries.map((entry) => {
-          const valid = emailRegex.test(entry);
+          const valid = emailRegex.test(entry) && /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9.-]+$/.test(entry);
           return {
             email: entry,
             name: entry.split("@")[0],
@@ -1878,7 +1878,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           };
         });
 
-        const code = editingMeeting?.code || ("agenda-" + crypto.randomUUID());
+        const code = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(editingMeeting?.code || "") ? editingMeeting.code : genCode();
         const publicLink = buildMeetingPublicLink(code);
         const hostToken = editingMeeting?.hostToken || crypto.randomUUID();
 
@@ -1887,37 +1887,17 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           organizerName, organizerEmail, customMessage,
           hasPassword: Boolean(password || editingMeeting?.hasPassword),
           recurrence, waitingRoom, requireRsvp, authOnly, reminders,
-          publicLink: "", hostToken, invitations, cancelled: false, scheduledOnly: true
+          publicLink, hostToken, invitations, cancelled: false, scheduledOnly: true
         };
 
+        const sendingUid = currentAuthUser?.uid;
         submitBtn.disabled = true;
         fb.style.color = "var(--roxo)";
         fb.textContent = "Processando reunião e registrando convites...";
 
-        if (hasBackendConfigured()) {
-          try {
-            const resp = await callBackendApi("/meetings/create", "POST", {
-              ...meetingObj,
-              password: password || undefined
-            });
-            if (resp.invitations) meetingObj.invitations = resp.invitations;
-            if (resp.hostToken) meetingObj.hostToken = resp.hostToken;
-            fb.style.color = "var(--sucesso)";
-            fb.textContent = "Reunião registrada no servidor e fila de e-mails acionada.";
-          } catch (err) {
-            fb.style.color = "var(--perigo)";
-            fb.textContent = `Falha no envio remoto: ${err.message}`;
-            submitBtn.disabled = false;
-            return;
-          }
-        } else {
-          meetingObj.invitations = invitations.map((inv) => ({
-            ...inv,
-            deliveryStatus: inv.deliveryStatus === "E-mail inválido"
-              ? "E-mail inválido"
-              : "Falha no envio (Backend de e-mail não configurado)"
-          }));
-        }
+        try { await nmSendInvitations(meetingObj, meetingObj.invitations); }
+        catch (err) { meetingObj.invitations.forEach(i=>{if(i.deliveryStatus==='Aguardando envio')i.deliveryStatus='Não enviado: '+err.message;}); }
+        if (currentAuthUser?.uid !== sendingUid) return;
 
         if (editingMeeting) {
           const idx = appState.meetings.findIndex((m) => m.code === editingMeeting.code);
@@ -1942,7 +1922,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
       wrap.style.display = "flex";
       wrap.style.flexDirection = "column";
       wrap.style.gap = "10px";
-      wrap.appendChild(makeEl("p", null, meeting.scheduledOnly ? "O link será criado ao iniciar a reunião." : `Link público: ${meeting.publicLink || buildMeetingPublicLink(meeting.code)}`));
+      wrap.appendChild(makeEl("p", null, `Link público: ${meeting.publicLink || buildMeetingPublicLink(meeting.code)}. A sala abre quando o anfitrião iniciar.`));
       wrap.appendChild(makeEl("p", null, summarizeRsvp(meeting.invitations || []) || "Nenhum convidado informado."));
 
       (meeting.invitations || []).forEach((inv) => {
@@ -1955,27 +1935,16 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           maybe: "Talvez",
           pending: "Aguardando confirmação"
         }[inv.rsvpStatus || "pending"];
-        left.appendChild(makeEl("small", null, `Entrega: ${inv.deliveryStatus} • Confirmação: ${rsvpLabel}`));
+        left.appendChild(makeEl("small", null, `Entrega: ${inv.deliveryStatus} • Respostas por e-mail não sincronizadas`));
 
         const resendBtn = makeEl("button", "btn-secondary", "Reenviar convite");
         resendBtn.onclick = async () => {
-          if (!hasBackendConfigured()) {
-            openInfoModal("Backend necessário", "Configure o servidor backend (Resend/SendGrid/SES) em Configurações > Conexão para enviar e-mails reais.");
-            return;
-          }
-          try {
-            const res = await callBackendApi("/invitations/resend", "POST", {
-              roomCode: meeting.code,
-              email: inv.email
-            });
-            inv.deliveryStatus = res.deliveryStatus || "Enviado";
-            persistAppState();
-            openInvitationsStatusModal(meeting);
-          } catch (err) {
-            inv.deliveryStatus = `Falha no envio: ${err.message}`;
-            persistAppState();
-            openInvitationsStatusModal(meeting);
-          }
+          resendBtn.disabled=true;
+          const owner=currentAuthUser?.uid;
+          try { if(!/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(meeting.code)){meeting.code=genCode();meeting.publicLink=buildMeetingPublicLink(meeting.code);persistAppState();} await nmSendInvitations(meeting,[inv]); }
+          catch(err){inv.deliveryStatus='Não enviado: '+err.message;}
+          if(currentAuthUser?.uid===owner){persistAppState();openInvitationsStatusModal(meeting);}
+
         };
         row.append(left, resendBtn);
         wrap.appendChild(row);
@@ -5307,7 +5276,7 @@ window.addEventListener('pagehide',()=>{clearTimeout(timer);save()});
 </script><style>[data-section="chats"],#sec-chats{display:none!important}.rail-item:active{transform:scale(.94)}.nm-enter{animation:nmLiteEnter .24s ease-out}@keyframes nmLiteEnter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.nm-enter{animation:none}}</style><script>
 function nmClean(now=Date.now()) {const cutoff=now-30*86400000;const day=getDateKey(new Date(cutoff));appState.meetings=appState.meetings.filter(m=>!m.date||m.date>=day);appState.history=appState.history.filter(h=>!h.date||h.date>=day);appState.notifications=appState.notifications.filter(n=>n.createdAt&&n.createdAt>=cutoff);appState.conversations=[];}
 (()=>{const oldSwitch=switchSection;switchSection=function(n){if(n==='chats')n='meetings';oldSwitch(n);const el=document.getElementById('sec-'+n);if(el){el.classList.remove('nm-enter');void el.offsetWidth;el.classList.add('nm-enter')}};
-const oldLobby=openLobby;openLobby=function(code,...args){const m=appState.meetings.find(x=>x.code===code&&x.scheduledOnly);if(m){if(!currentAuthUser?.uid)return openAuthModal('login');if(m.date>getDateKey(new Date()))return alert('Este compromisso ainda não chegou à data agendada.');m.code=genCode();m.scheduledOnly=false;m.hostToken=crypto.randomUUID();code=m.code;args[3]=m.hostToken;persistAppState();renderMeetings();}return oldLobby(code,...args)};
+const oldLobby=openLobby;openLobby=function(code,...args){const m=appState.meetings.find(x=>x.code===code&&x.scheduledOnly);if(m){if(!currentAuthUser?.uid)return openAuthModal('login');if(m.date>getDateKey(new Date()))return alert('Este compromisso ainda não chegou à data agendada.');if(!args[3]||args[3]!==m.hostToken)return oldLobby(code,...args);if(!/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(m.code))m.code=genCode();m.scheduledOnly=false;m.hostToken=crypto.randomUUID();code=m.code;args[3]=m.hostToken;persistAppState();renderMeetings();}return oldLobby(code,...args)};
 const chat=document.getElementById('roomChatListEl');const note=makeEl('p',null,'Chat temporário: não é salvo na nuvem. Exporte em TXT antes de sair.');note.style.cssText='font-size:12px;padding:8px;color:inherit';chat.before(note);
 const policy=makeEl('p',null,'Modo Lite: agendamentos passados, histórico e notificações são limpos após 30 dias ao acessar a conta. Agendamentos futuros e contatos permanecem. Política prevista: aviso após 6 meses de inatividade e desativação após 1 ano (depende de serviço administrativo ainda não configurado).');policy.style.cssText='font-size:12px;color:var(--muted);padding:10px';document.getElementById('sec-history').prepend(policy);
 const drive=makeEl('p',null,'Google Drive: conecte sua conta para enviar gravações temporárias.');drive.style.cssText='padding:10px;color:var(--muted)';document.getElementById('sec-recordings').prepend(drive);
@@ -5423,5 +5392,21 @@ body.nm-in-call:not(.theme-dark) #appModal .btn-secondary{background:#f4f1f8;col
 body.nm-in-call:not(.theme-dark) #appModal input::placeholder,body.nm-in-call:not(.theme-dark) #appModal textarea::placeholder{color:#62586f}
 body:not(.theme-dark) #roomDrawerEl #raisedHandsQueueBox{background:#fff5df!important;color:#704300!important}
 </style><script>setInterval(()=>{if(currentAuthUser?.uid)nmRecoverRecordings();},15000);</script>
+
+<script>
+async function nmSendInvitations(meeting, list){
+ const valid=list.filter(i=>/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(i.email));
+ if(!valid.length)return;
+ const owner=currentAuthUser?.uid;if(!owner)throw Error('Entre na sua conta NetoMeet');
+ if(!window.google?.accounts?.oauth2)throw Error('Google indisponível. Recarregue a página.');
+ const token=await new Promise((resolve,reject)=>{let timer=setTimeout(()=>reject(Error('Autorização expirou')),120000);const done=(fn,v)=>{clearTimeout(timer);fn(v)};try{google.accounts.oauth2.initTokenClient({client_id:'271074366909-km7nomdml1g1fe5dkdof2l8ithqbjkmf.apps.googleusercontent.com',scope:'https://www.googleapis.com/auth/gmail.send',include_granted_scopes:false,callback:r=>r.error||!r.access_token?done(reject,Error('Gmail não autorizado')):done(resolve,r.access_token),error_callback:()=>done(reject,Error('Janela de autorização fechada ou bloqueada'))}).requestAccessToken({prompt:'select_account'});}catch(e){done(reject,e)}});
+ const esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const b64=v=>{const bytes=new TextEncoder().encode(v);let out='';for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out)};
+ const link=buildMeetingPublicLink(meeting.code);
+ const html=`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #ddd;border-radius:16px;overflow:hidden"><div style="background:#24133e;color:white;padding:24px;font-size:24px;font-weight:bold">NetoMeet</div><div style="padding:24px"><h2>Você foi convidado!</h2><h3>${esc(meeting.title)}</h3><p>Organizador: ${esc(meeting.organizerName)}</p><p>Data: ${esc(meeting.date.split('-').reverse().join('/'))}<br>Horário: ${esc(meeting.startTime)} – ${esc(meeting.endTime)} (${esc(meeting.timezone)})</p><p>${esc(meeting.description)}</p><p>${esc(meeting.customMessage)}</p><p><a style="background:#7135c5;color:white;padding:12px 20px;border-radius:8px;text-decoration:none;display:inline-block" href="${esc(link)}">Participar da reunião</a></p><p>A sala estará disponível quando o anfitrião iniciar.</p>${meeting.requireRsvp?'<p>Para confirmar presença, responda a este e-mail.</p>':''}<p style="font-size:12px">${esc(link)}</p></div></div>`;
+ for(const inv of valid){if(currentAuthUser?.uid!==owner)throw Error('Conta alterada');try{const subject='=?UTF-8?B?'+b64('Convite NetoMeet: '+meeting.title.slice(0,120))+'?=';const mime=['To: '+inv.email,'Subject: '+subject,'MIME-Version: 1.0','Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',b64(html).match(/.{1,76}/g).join('\r\n')].join('\r\n');const res=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({raw:b64(mime).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')})});if(!res.ok)throw Error(res.status===401||res.status===403?'Permissão Gmail indisponível':res.status===429?'Limite de envio atingido':'Gmail retornou '+res.status);inv.deliveryStatus='Enviado pelo Gmail';}catch(e){inv.deliveryStatus='Falha no envio: '+e.message;}}
+}
+</script>
+
 </body>
 </html>
