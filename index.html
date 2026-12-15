@@ -441,7 +441,8 @@ body.theme-dark .rail-item.active { color:#c58aff; }
 <script>
 var nmRecWorker=null,nmRecTimer=null,nmRecURL=null;
 function nmStopRecordingClock(){if(nmRecWorker){nmRecWorker.terminate();nmRecWorker=null;}if(nmRecURL){URL.revokeObjectURL(nmRecURL);nmRecURL=null;}clearInterval(nmRecTimer);nmRecTimer=null;}
-function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{draw()}catch(e){console.warn('Gravação:',e)}};try{nmRecURL=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1), 50)'],{type:'text/javascript'}));nmRecWorker=new Worker(nmRecURL);nmRecWorker.onmessage=tick;nmRecWorker.onerror=()=>{nmStopRecordingClock();nmRecTimer=setInterval(tick,50);};}catch(e){nmStopRecordingClock();nmRecTimer=setInterval(tick,50);}}
+function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tick=()=>{const now=performance.now();if(now-last<39)return;last=now;try{draw()}catch(e){console.warn('Gravação:',e)}};nmRecTimer=setInterval(tick,40);}
+
 </script></head>
 <body>
   <!-- Contêiner invisível para elementos <audio> remotos independentes -->
@@ -1316,7 +1317,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
       return new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_STORE, "readonly");
         const req = tx.objectStore(IDB_STORE).getAll();
-        req.onsuccess = () => resolve((req.result || []).sort((a, b) => b.createdAt - a.createdAt));
+        req.onsuccess = () => resolve((req.result || []).sort((a, b) => (Number(b.createdAt)||Date.parse(b.date)||0) - (Number(a.createdAt)||Date.parse(a.date)||0)));
         req.onerror = () => reject(req.error);
       });
     }
@@ -3029,7 +3030,10 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
     let directRecordingStream = null;
     let recordingAudioRefresh = null;
     let recordingAudioSources = new Map();
+    const nmRecordingVideos=new Map();
+    function canvasStreamCleanup(rec){rec?.stream?.getVideoTracks().forEach(t=>t.stop());}
     function releaseRecordingResources() {
+      for(const v of nmRecordingVideos.values()){v.pause();v.srcObject=null;}nmRecordingVideos.clear();
       nmStopRecordingClock();
       clearInterval(recordingAudioRefresh); recordingAudioRefresh = null;
       directRecordingStream?.getTracks().forEach(t => t.stop()); directRecordingStream = null;
@@ -3126,7 +3130,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         compCanvas = document.createElement("canvas");
         compCanvas.width = 1280;
         compCanvas.height = 720;
-        compCtx = compCanvas.getContext("2d");
+        compCtx = compCanvas.getContext("2d", {alpha:false,desynchronized:true});
 
         // Mixagem real de áudio via Web Audio API (anfitrião + participantes remotos + áudio da tela)
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -3150,7 +3154,16 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           compCtx.fillRect(0, 0, W, H);
 
           const videoNodes = Array.from(document.querySelectorAll("#participantsGridEl .video-tile"));
-          const count = Math.max(1, videoNodes.length);
+          // Stable capture sources independent of gallery re-rendering or pagination.
+          const sources = [];
+          if(isScreenSharing && screenStream) sources.push({id:'screen-local',stream:screenStream,name:'Apresentação',screen:true});
+          if(isCamOn && (processedCameraStream||cameraStream)) sources.push({id:'local-user',stream:processedCameraStream||cameraStream,name:appState.profile.name});
+          remoteParticipantMap.forEach((p,id)=>{if(!nmSameRoom(id))return;if(p.screenStream)sources.push({id:'screen-'+id,stream:p.screenStream,name:'Apresentação de '+p.name,screen:true});if(!p.camOff&&remoteStreamMap.get(id))sources.push({id,stream:remoteStreamMap.get(id),name:p.name});});
+          const active=new Set(sources.map(p=>p.id));
+          for(const [id,v] of nmRecordingVideos)if(!active.has(id)){v.pause();v.srcObject=null;nmRecordingVideos.delete(id);}
+          for(const p of sources){let v=nmRecordingVideos.get(p.id);if(!v){v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;nmRecordingVideos.set(p.id,v);}if(v.srcObject!==p.stream){v.srcObject=p.stream;v.play().catch(()=>{});} }
+          const captureNodes=sources.length?sources.slice(0,12).map(p=>({querySelector:q=>q==='video'?nmRecordingVideos.get(p.id):{textContent:p.name}})):videoNodes;
+          const count = Math.max(1, captureNodes.length);
           const cols = count === 1 ? 1 : count <= 4 ? 2 : 3;
           const rows = Math.ceil(count / cols);
           const pad = 14;
@@ -3159,7 +3172,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           const cellW = (W - pad * (cols + 1)) / cols;
           const cellH = (H - topMargin - bottomMargin - pad * (rows + 1)) / rows;
 
-          videoNodes.forEach((tile, idx) => {
+          captureNodes.forEach((tile, idx) => {
             const c = idx % cols;
             const r = Math.floor(idx / cols);
             const x = pad + c * (cellW + pad);
@@ -3216,7 +3229,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
           drawCompositeFrame();
           nmStartRecordingClock(drawCompositeFrame);
         }
-        const canvasStream = targetMode === 'direct' ? directRecordingStream : compCanvas.captureStream(30);
+        const canvasStream = targetMode === 'direct' ? directRecordingStream : compCanvas.captureStream(25);
         const combinedTracks = [
           ...canvasStream.getVideoTracks(),
           ...compAudioDest.stream.getAudioTracks()
@@ -3225,17 +3238,17 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
 
         // Escolhe formato real suportado sem renomear extensão falsa
         const candidates = [
+          { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
           { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4" },
           { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
-          { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
           { mime: "video/webm", ext: "webm" }
         ];
         const chosen = candidates.find((c) => MediaRecorder.isTypeSupported(c.mime)) || { mime: "", ext: "webm" };
 
         compChunks = [];
         const checkpointId=crypto.randomUUID(), checkpointOwner=currentAuthUser?.uid;
-        const activeRecorder = chosen.mime ? new MediaRecorder(finalStream,{mimeType:chosen.mime}) : new MediaRecorder(finalStream);
-        compRecorder=activeRecorder;activeRecorder.nmCheckpointId=checkpointId;activeRecorder.nmOwner=checkpointOwner;compIsPaused=false;
+        const activeRecorder = chosen.mime ? new MediaRecorder(finalStream,{mimeType:chosen.mime,videoBitsPerSecond:2200000,audioBitsPerSecond:128000}) : new MediaRecorder(finalStream,{videoBitsPerSecond:2200000,audioBitsPerSecond:128000});
+        compRecorder=activeRecorder;activeRecorder.nmCheckpointId=checkpointId;activeRecorder.nmOwner=checkpointOwner;activeRecorder.nmStarted=Date.now();compIsPaused=false;
         const started=Date.now();const mime=activeRecorder.mimeType||'video/webm';
         const meta={id:checkpointId,ownerUid:checkpointOwner,title:currentMeeting.title||'Reunião '+currentMeeting.code,roomCode:currentMeeting.code,date:getDateKey(new Date()),time:new Date().toLocaleTimeString('pt-BR'),createdAt:started,hostName:`${appState.profile.name} ${appState.profile.lastName}`.trim(),mimeType:mime,ext:mime.includes('mp4')?'mp4':'webm',duration:'00:00'};
         nmActiveBackups.add(checkpointId);if(navigator.locks){let release;const hold=new Promise(r=>release=r);activeRecorder.nmReleaseLock=release;navigator.locks.request('nm-recording-'+checkpointId,()=>hold).catch(console.warn);}navigator.storage?.persist?.().catch(()=>{});
@@ -3317,6 +3330,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
         localRecRef.onstop = async () => {
           try {
             nmStopRecordingClock();
+            canvasStreamCleanup(localRecRef);
             compAnimId = null;
             const mimeType = localRecRef.mimeType || "video/webm";
             const ext = mimeType.includes("mp4") ? "mp4" : "webm";
@@ -3328,8 +3342,8 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
               id: localRecRef.nmCheckpointId || crypto.randomUUID(),
               title: currentMeeting.title || `Reunião ${currentMeeting.code}`,
               roomCode: currentMeeting.code,
-              date: getDateKey(new Date()),
-              time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+              date: getDateKey(new Date(localRecRef.nmStarted || Date.now())),
+              time: new Date(localRecRef.nmStarted || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
               duration: durationText,
               sizeBytes: blob.size,
               hostName: `${appState.profile.name} ${appState.profile.lastName}`.trim(),
@@ -3341,7 +3355,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();const tick=()=>{try{
               mimeType,
               thumbnailDataUrl,
               transcriptText: "",
-              createdAt: Date.now(),
+              createdAt: localRecRef.nmStarted || Date.now(),
               blob
             };
 
@@ -5302,7 +5316,7 @@ function reset(){connect.hidden=false;disconnect.hidden=true;refresh.hidden=true
 async function api(path,options={}){if(!connected())throw Error('Conecte novamente o Google Drive.');const u=uid(),t=token;const r=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+t}});if(uid()!==u||token!==t)throw Error('Conta alterada.');if(!r.ok)throw Error('Google Drive: '+r.status);return r.json()}
 async function ensureFolder(name,parent){const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = '"+name+"'"+(parent?` and '${parent}' in parents`:" and 'root' in parents");const a=await api('drive/v3/files?'+new URLSearchParams({q,fields:'files(id,name)'}));return a.files?.[0]?.id||(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',...(parent?{parents:[parent]}:{})})})).id}
 async function getFolder(){if(!folder)folder=await ensureFolder('NetoMeet – Gravações');for(const name of ['Salvamentos automáticos','Fragmentos','Gravações finalizadas'])if(!subfolders[name])subfolders[name]=await ensureFolder(name,folder);return folder}
-async function show(){if(!connected())return reset();connect.hidden=true;disconnect.hidden=false;refresh.hidden=false;try{const a=await api('drive/v3/about?fields=storageQuota');const q=a.storageQuota||{};const fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/1073741824)+' GB';quota.textContent='Armazenamento do Google Drive: '+fmt(Number(q.usage||0))+(q.limit?' de '+fmt(Number(q.limit)):'');quota.hidden=false}catch(e){quota.hidden=true;}list.replaceChildren();await getFolder();for(const f of [folder,...Object.values(subfolders)]){let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime,mimeType)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){if(x.mimeType==='application/vnd.google-apps.folder')continue;const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};const play=makeEl('button','btn-primary','Assistir aqui');play.onclick=async()=>{play.disabled=true;try{const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';const url=URL.createObjectURL(await r.blob());v.src=url;row.append(v);window.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});}catch(e){status.textContent='Não foi possível abrir o vídeo.'}finally{play.disabled=false}};row.append(play,link,rename);list.append(row)}page=a.nextPageToken||''}while(page);}status.textContent='Google Drive conectado';}
+async function show(){if(!connected())return reset();connect.hidden=true;disconnect.hidden=false;refresh.hidden=false;try{const a=await api('drive/v3/about?fields=storageQuota');const q=a.storageQuota||{};const fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/1073741824)+' GB';quota.textContent='Armazenamento do Google Drive: '+fmt(Number(q.usage||0))+(q.limit?' de '+fmt(Number(q.limit)):'');quota.hidden=false}catch(e){quota.hidden=true;}list.replaceChildren();await getFolder();for(const f of [folder,...Object.values(subfolders)]){let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime,mimeType)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){if(x.mimeType==='application/vnd.google-apps.folder')continue;const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};const play=makeEl('button','btn-primary','Assistir aqui');play.onclick=async()=>{play.disabled=true;try{const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';const url=URL.createObjectURL(await r.blob());v.src=url;row.append(v);window.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});}catch(e){status.textContent='Não foi possível abrir o vídeo.'}finally{play.disabled=false}};row.append(play,link,rename);row.dataset.recordingDate=x.createdTime||"";list.append(row)}page=a.nextPageToken||''}while(page);}for(const row of [...list.children].sort((a,b)=>String(b.dataset.recordingDate).localeCompare(String(a.dataset.recordingDate))))list.append(row);status.textContent='Google Drive conectado';}
 const prefKey=()=> 'nm.drive.preference.'+uid();
 let requesting=false,lastAttempt=0;
 function remembered(){try{return JSON.parse(localStorage.getItem(prefKey())||'null')}catch{return null}}
