@@ -5149,7 +5149,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
     function meshStatus(){peerStatus("");}
     function send(p,m){if(p.link.open)try{p.link.send(m);return true;}catch(e){console.warn(e);}return false;}
     function broadcastDataChannel(o){for(const p of mesh.values())if((!['chat','reaction','hand'].includes(o.type)||nmSameRoom(p.id))&&(!o.targetId||o.targetId==='everyone'||o.targetId===p.id))send(p,{kind:'app',data:o});}
-    function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);clearTimeout(p.timer);p.pc?.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
+    function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);clearTimeout(p.timer);clearTimeout(p.retryTimer);clearInterval(p.statsTimer);p.statsRef?.remove().catch(console.warn);p.pc?.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
     function closePeerRoom(){peerGeneration++;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;}
     async function syncOne(p){if(!p.pc||p.senders.length!==4)return;const tracks=[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getVideoTracks()[0]:null,isScreenSharing?screenStream?.getAudioTracks()[0]:null];await Promise.allSettled(p.senders.map((s,i)=>s.replaceTrack((nmSameRoom(p.id)?tracks[i]:null)||null)));await Promise.allSettled(p.senders.map(async (sender,i)=>{if(i!==1&&i!==2)return;const q=sender.getParameters();if(!q.encodings?.length)return;const n=Math.max(1,mesh.size);q.encodings[0].maxBitrate=Math.max(100000,Math.min(i===2?1500000:1800000,Math.floor(2400000/n)));q.encodings[0].maxFramerate=n>4?15:24;await sender.setParameters(q);}));send(p,{kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised});}
     async function syncPeerTracks(){await Promise.allSettled([...mesh.values()].map(syncOne));}
@@ -5204,19 +5204,24 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
     // Protocol: liveRoomsV2/{room}/signals/{recipient}; SDP and ICE only, media P2P.
     function makeNativePC(p,offerer){
       if(p.pc)return p.pc;
-      const pc=p.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+      const pc=p.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
       if(offerer)for(const kind of ['audio','video','video','audio'])pc.addTransceiver(kind,{direction:'sendrecv'});
       pc.onicecandidate=e=>{if(e.candidate)send(p,{kind:'ice',candidate:e.candidate.toJSON()});};
       pc.ontrack=()=>queueMicrotask(()=>refreshMediaTracks(p));
       const update=()=>{if(mesh.get(p.id)!==p)return;if(peerPCConnected(pc)){clearTimeout(p.timer);refreshMediaTracks(p);syncOne(p).catch(console.warn);if(peerNode.id===roleOwner)sendAdminState(p);meshStatus();}else if(pc.connectionState==='failed'||pc.iceConnectionState==='failed')peerStatus('Conexão de mídia indisponível. Tente entrar novamente.');};
-      pc.onconnectionstatechange=update;pc.oniceconnectionstatechange=update;
+      p.statsRef=peerNode.roomRef.child('connectionStats/'+peerNode.id+'/'+p.id);
+      p.statsRef.onDisconnect().remove().catch(console.warn);
+      let previous=null, busy=false;
+      p.statsTimer=setInterval(async()=>{if(busy||mesh.get(p.id)!==p)return;busy=true;try{const report=await pc.getStats();let sent=0,received=0,lost=0,packets=0,rtt=null;report.forEach(r=>{if(r.type==='outbound-rtp')sent+=r.bytesSent||0;if(r.type==='inbound-rtp'){received+=r.bytesReceived||0;lost+=Math.max(0,r.packetsLost||0);packets+=r.packetsReceived||0;}if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')rtt=r.currentRoundTripTime??null;});const now=Date.now(), elapsed=previous?(now-previous.now)/1000:0;const data={state:pc.connectionState||pc.iceConnectionState,ice:pc.iceConnectionState,sendBps:elapsed?Math.max(0,Math.round((sent-previous.sent)*8/elapsed)):0,receiveBps:elapsed?Math.max(0,Math.round((received-previous.received)*8/elapsed)):0,packetsLost:lost,packetsReceived:packets,updatedAt:firebase.database.ServerValue.TIMESTAMP};if(rtt!==null)data.rttMs=Math.round(rtt*1000);previous={now,sent,received};if(mesh.get(p.id)===p)await p.statsRef.set(data);}catch(e){console.warn('RTC stats',e);}finally{busy=false;}},5000);
+      let attempts=0;const recover=()=>{update();if(peerPCConnected(pc)){attempts=0;clearTimeout(p.retryTimer);p.retryTimer=null;return;}if(!offerer||p.retryTimer||attempts>=3||!['failed','disconnected'].includes(pc.iceConnectionState)&&pc.connectionState!=='failed')return;p.retryTimer=setTimeout(async()=>{p.retryTimer=null;if(mesh.get(p.id)!==p||peerPCConnected(pc))return;attempts++;try{if(pc.signalingState==='stable'){await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));send(p,{kind:'offer',description:pc.localDescription.toJSON()});}}catch(e){console.warn('ICE restart',e);}recover();},5000* (attempts+1));};
+      pc.onconnectionstatechange=recover;pc.oniceconnectionstatechange=recover;pc.onicecandidateerror=e=>console.warn('ICE',e.errorCode,e.errorText);
       if(offerer)refreshMediaTracks(p);
       return pc;
     }
     async function nativeSignal(p,m){
       if(m.kind==='ice'){if(!m.candidate)return;if(!p.pc?.remoteDescription){p.ice.push(m.candidate);return;}await p.pc.addIceCandidate(m.candidate);return;}
       if(m.kind==='offer'){
-        if(p.pc)return;
+        if(p.pc&&p.pc.signalingState!=='stable')return;
         const pc=makeNativePC(p,false);await pc.setRemoteDescription(m.description);
         for(const t of pc.getTransceivers())t.direction='sendrecv';
         refreshMediaTracks(p);await syncOne(p);
