@@ -817,7 +817,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
             
           </div>
 
-          </details><p class="nm-lobby-help">Você pode entrar com a câmera e o microfone desligados e ativá-los depois.</p><div style="display:flex; gap:10px;">
+          <label style="display:flex;gap:8px"><input type="checkbox" id="nmLobbyMirror" onchange="nmSetMirror(this.checked)"> Espelhar vídeo (para mim e participantes)</label></details><p class="nm-lobby-help">Você pode entrar com a câmera e o microfone desligados e ativá-los depois.</p><div style="display:flex; gap:10px;">
             <button class="btn-secondary" style="flex:1; justify-content:center;" onclick="closeLobbyScreen()">Cancelar</button>
             <button id="lobbyEnterBtn" class="btn-primary" style="flex:2; justify-content:center;" onclick="requestOrEnterMeeting()">Participar agora</button>
           </div>
@@ -1045,7 +1045,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         vapidPublicKey: ""
       },
       media: {
-        mirror: true,
+        mirror: false,
         resolution: "auto",
         facingMode: "user",
         noiseSuppression: false,
@@ -2089,7 +2089,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
       document.getElementById("lobbyNameInput").value = `${appState.profile.name} ${appState.profile.lastName}`.trim();
       document.getElementById("lobbyAvatarEl").textContent = (appState.profile.name || "U").charAt(0).toUpperCase();
       document.getElementById("lobbyPasswordWrap").classList.toggle("hidden", !hasPassword || isHostVerified);
-      document.getElementById("lobbyPreviewContainer").classList.toggle("mirrored", Boolean(appState.media.mirror));
+      document.getElementById("lobbyPreviewContainer").classList.toggle("mirrored", Boolean(appState.media.mirror)); if(document.getElementById("nmLobbyMirror"))document.getElementById("nmLobbyMirror").checked=!!appState.media.mirror;
       document.getElementById("lobbyScreen").classList.remove("hidden");
       enumerateMediaDevicesList();
     }
@@ -2256,14 +2256,14 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
           <label>Upload de imagem personalizada</label>
           <input id="fxUploadImg" type="file" accept="image/*" />
         </div>
-        <label style="display:flex; gap:8px; font-size:13px;"><input id="fxMirrorChk" type="checkbox" ${appState.media.mirror ? "checked" : ""} /> Espelhar vídeo local</label>
+        <label style="display:flex; gap:8px; font-size:13px;"><input id="fxMirrorChk" type="checkbox" ${appState.media.mirror ? "checked" : ""} /> Espelhar vídeo (para mim e participantes)</label>
       `;
       const footer = document.getElementById("appModalFooter");
       footer.innerHTML = "";
       const applyBtn = makeEl("button", "btn-primary", "Aplicar efeito");
       applyBtn.onclick = async () => {
         appState.media.effectType = document.getElementById("fxSelect").value;
-        appState.media.mirror = document.getElementById("fxMirrorChk").checked;
+        nmSetMirror(document.getElementById("fxMirrorChk").checked);
         const f = document.getElementById("fxUploadImg").files?.[0];
         if (f) {
           const dataUrl = await new Promise((res) => {
@@ -2873,7 +2873,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
           camOff: rp.camOff,
           handUp: rp.handUp,
           speaking: rp.speaking,
-          mirrored: false,
+          mirrored: Boolean(rp.mirrored),
           isLocal: false,
           isScreen: false
         });
@@ -2990,7 +2990,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
           v.muted = true; // Áudio remoto roda em elementos <audio> independentes
           v.srcObject = p.stream;
           const updateRatio=()=>{if(!v.videoWidth||!v.videoHeight)return;const r=v.videoWidth/v.videoHeight;tile.dataset.videoRatio=r<0.85?"9:16":r>1.5?"16:9":"4:3";v.style.aspectRatio=String(r);};v.addEventListener("loadedmetadata",updateRatio);v.addEventListener("resize",updateRatio);updateRatio();
-          if(!oldTiles.get(p.id)?.querySelector("video") || oldTiles.get(p.id).querySelector("video").srcObject!==p.stream)v.play().catch(() => {});
+          if(!oldTiles.get(p.id)?.querySelector("video") || oldTiles.get(p.id).querySelector("video").srcObject!==p.stream)v.play().catch(err => console.warn("Reprodução de vídeo:",err));
           tile.appendChild(v);
         } else {
           tile.appendChild(makeEl("div", "avatar-circle", p.name.trim().charAt(0).toUpperCase() || "P"));
@@ -4467,7 +4467,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
               <option value="720p" ${appState.media.resolution === "720p" ? "selected" : ""}>720p (HD)</option>
             </select>
           </div>
-          <label style="display:flex; gap:8px;"><input type="checkbox" ${appState.media.mirror ? "checked" : ""} onchange="appState.media.mirror=this.checked" /> Espelhar vídeo local</label>
+          <label style="display:flex; gap:8px;"><input type="checkbox" ${appState.media.mirror ? "checked" : ""} onchange="nmSetMirror(this.checked)" /> Espelhar vídeo (para mim e participantes)</label>
         `;
       } else if (tab === "appearance" || tab === "accessibility") {
         pane.innerHTML = `
@@ -5148,15 +5148,15 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
     let peerNode=null, peerGeneration=0, hostId='', mesh=new Map();
     const LIMIT=1000; // Limite conservador de malha P2P; não representa capacidade SFU.
     function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const ready=mediaPeer?.open;updateQualityBadge(ready?'Sala conectada':'Reconectando',ready?'ok':'warn');}
-    function meshStatus(){peerStatus("");}
+    function meshStatus(){if(!mediaPeer?.open){peerStatus('Reconectando sinalização…');return;}let pending=0;for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;for(const c of Object.values(p.out)){if(!['connected','completed'].includes(c.call.peerConnection?.iceConnectionState))pending++;}if(!p.state.camOff&&!remoteStreamMap.get(p.id)?.getVideoTracks().some(t=>t.readyState==='live'))pending++;if(!p.state.muted&&!remoteAudioEls.get(p.id)?.srcObject?.getAudioTracks().some(t=>t.readyState==='live'))pending++;}document.getElementById('roomConnStatusText').textContent=pending?'Tentando conectar áudio e vídeo…':'';updateQualityBadge(pending?'Mídia pendente':'Sinalização conectada',pending?'warn':'ok');}
     function send(p,m){if(p.link.open)try{p.link.send(m);return true;}catch(e){console.warn(e);}return false;}
     function broadcastDataChannel(o){for(const p of mesh.values())if((!['chat','reaction','hand'].includes(o.type)||nmSameRoom(p.id))&&(!o.targetId||o.targetId==='everyone'||o.targetId===p.id))send(p,{kind:'app',data:o});}
     function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);for(const c of Object.values(p.out||{}))c.call.close();for(const c of Object.values(p.incoming||{}))c.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
     function closePeerRoom(){peerGeneration++;clearInterval(mediaWatch);mediaWatch=null;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;mediaPeer?.destroy();mediaPeer=null;}
     function liveTracks(kind){return (kind==='screen'?(isScreenSharing?screenStream?.getTracks():[]):[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null]).filter(t=>t&&t.readyState==='live');}
-    function syncOne(p){if(mesh.get(p.id)!==p)return;if(!nmSameRoom(p.id))for(const c of Object.values(p.incoming))c.close();for(const kind of ['camera','screen']){const tracks=nmSameRoom(p.id)?liveTracks(kind):[];const key=tracks.map(t=>t.id).join('|');const old=p.out[kind];if(old?.key===key)continue;if(old){delete p.out[kind];old.call.close();}if(!tracks.length||!mediaPeer?.open)continue;try{const call=mediaPeer.call(peerNode.mediaId(p.id),new MediaStream(tracks),{metadata:{protocol:'nm-peer-v2',kind}});if(!call)continue;const entry={call,key};p.out[kind]=entry;const clear=()=>{if(p.out[kind]===entry)delete p.out[kind];};call.on('close',clear);call.on('error',()=>{clear();call.close();});}catch(e){console.warn(e);}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised};const sig=JSON.stringify(state);if(p.lastState!==sig&&send(p,state))p.lastState=sig;}
+    function syncOne(p){if(mesh.get(p.id)!==p)return;if(!nmSameRoom(p.id))for(const c of Object.values(p.incoming))c.close();for(const kind of ['camera','screen']){const tracks=nmSameRoom(p.id)?liveTracks(kind):[];const key=tracks.map(t=>t.id).join('|');const old=p.out[kind];if(old?.key===key){const pc=old.call.peerConnection;const bad=pc&&(["failed","closed"].includes(pc.connectionState)||["failed","closed"].includes(pc.iceConnectionState));const stalled=Date.now()-old.started>18000&&pc&&!(["connected","completed"].includes(pc.iceConnectionState));if(!bad&&!stalled)continue;}if(old){delete p.out[kind];old.call.close();}if(!tracks.length||!mediaPeer?.open)continue;try{const call=mediaPeer.call(peerNode.mediaId(p.id),new MediaStream(tracks),{metadata:{protocol:'nm-peer-v2',kind}});if(!call)continue;const entry={call,key,started:Date.now()};p.out[kind]=entry;const clear=()=>{if(p.out[kind]===entry)delete p.out[kind];};call.on('close',clear);call.on('error',()=>{clear();call.close();});}catch(e){console.warn(e);}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if((p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000)&&send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}
     async function syncPeerTracks(){for(const p of mesh.values())syncOne(p);}
-    function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
+    function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,mirrored:!!p.state.mirrored,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
     async function startPeerRoom(){
       closePeerRoom(); const g=peerGeneration, host=!!currentMeeting.isHost; const active=()=>g===peerGeneration;
       peerStatus('Preparando reunião…');if(!host){document.getElementById('callRoomScreen').classList.add('hidden');showWaitingRoomScreen(appState.profile.name||'Participante');document.getElementById('waitingStatusMessage').textContent='Preparando sua entrada…';}
@@ -5179,7 +5179,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         mediaPeer.on('error',e=>{if(active())peerStatus('Conexão: '+e.message);});
         mediaPeer.on('disconnected',()=>{if(active()&&!mediaPeer.destroyed)try{mediaPeer.reconnect();}catch(e){console.warn(e);}});
         mediaPeer.on('call',async call=>{const remote=call.peer.slice(peerId('').length),kind=call.metadata?.kind;try{if(call.metadata?.protocol!=='nm-peer-v2'||!['camera','screen'].includes(kind)||call.peer!==peerId(remote)||remote===id){call.close();return;}const snap=await root.child('members/'+remote).once('value'),me=await own.once('value');if(!active()||!snap.exists()||!me.exists()||!nmSameRoom(remote)){call.close();return;}let p=mesh.get(remote);if(!p){bind(makeLink(remote),false);p=mesh.get(remote);p.name=snap.val()?.name||'Participante';upsertRemoteParticipant({identity:remote,name:p.name});}const old=p.incoming[kind];p.incoming[kind]=call;old?.close();const clear=()=>{if(p.incoming[kind]!==call)return;delete p.incoming[kind];const audioKey=kind==='screen'?remote+':screen':remote;remoteAudioEls.get(audioKey)?.remove();remoteAudioEls.delete(audioKey);if(kind==='screen')p.screen=null;else remoteStreamMap.delete(remote);applyState(p);};call.on('close',clear);call.on('error',()=>{clear();call.close();});call.on('stream',stream=>{if(!active()||p.incoming[kind]!==call||!nmSameRoom(remote))return;const audio=stream.getAudioTracks()[0],video=stream.getVideoTracks()[0];if(audio)attachRemoteAudioElement(kind==='screen'?remote+':screen':remote,audio);if(kind==='screen')p.screen=video?new MediaStream([video]):null;else if(video)remoteStreamMap.set(remote,new MediaStream([video]));applyState(p);});call.answer();}catch(e){call.close();console.warn(e);}});
-        mediaWatch=setInterval(()=>{if(!active())return;if(mediaPeer?.disconnected&&!mediaPeer.destroyed)try{mediaPeer.reconnect();}catch(e){}syncPeerTracks();},3000);
+        mediaWatch=setInterval(()=>{if(!active())return;if(mediaPeer?.disconnected&&!mediaPeer.destroyed)try{mediaPeer.reconnect();}catch(e){}syncPeerTracks();meshStatus();},3000);
         node.mediaId=peerId;
         function makeLink(remote){if(links.has(remote))return links.get(remote);const handlers={}, pending=[];let dc=null;
           const l={peer:remote,open:true,on(k,f){handlers[k]=f;if(k==='open')queueMicrotask(()=>{if(l.open)f()});},send(m){if(['hello','state','app'].includes(m.kind)){root.child('signals/'+remote).push({from:id,message:m}).catch(e=>peerStatus('Sinalização: '+e.message));}else if(dc?.readyState==='open')dc.send(JSON.stringify(m));else pending.push(m);},attach(c){dc=c;c.onmessage=e=>{try{handlers.data?.(JSON.parse(e.data))}catch(err){console.warn(err)}};c.onopen=()=>{for(const m of pending.splice(0))c.send(JSON.stringify(m));};},deliver(m){handlers.data?.(m)},close(){l.open=false;dc?.close();links.delete(remote);}};links.set(remote,l);return l;}
@@ -5217,7 +5217,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
     function openHostControlsModal(){if(!adminAllowed(peerNode?.id))return;const w=makeEl('div');w.style.cssText='display:grid;gap:10px';for(const [label,action] of [['Silenciar todos','mute_all'],['Abaixar todas as mãos','lower_hands'],['Remover todos os participantes','remove'],['Desativar vídeos dos participantes','camera_off'],['Interromper apresentações','stop_share'],['Encerrar para todos','end_for_all']]){if(['end_for_all','remove'].includes(action)&&peerNode.id!==roleOwner)continue;const b=makeEl('button','btn-secondary',label);b.onclick=()=>hostBroadcastAction(action);w.appendChild(b);}for(const [label,action] of [['Pedir a todos para ativar áudio','mic'],['Pedir a todos para ativar vídeo','camera'],['Pedir a todos para compartilhar tela','screen']]){const b=makeEl('button','btn-secondary',label);b.onclick=()=>requestAllMedia(action);w.appendChild(b);}if(peerNode.id===roleOwner){for(const [key,label] of [['waitingRoom','Ativar sala de espera'],['locked','Bloquear entrada'],['screenShareEnabled','Permitir compartilhamento'],['chatEnabled','Permitir chat'],['reactionsEnabled','Permitir reações']]){const l=makeEl('label'),c=document.createElement('input');c.type='checkbox';c.checked=!!currentMeeting[key];c.onchange=async()=>{try{if(key==='waitingRoom'||key==='locked')await peerNode.setPolicy(key==='waitingRoom'?'waiting':'locked',c.checked);currentMeeting[key]=c.checked;broadcastDataChannel(adminState());refreshRoles();}catch(e){c.checked=!c.checked;peerStatus(e.message);}};l.append(c,document.createTextNode(' '+label));w.appendChild(l);}}for(const [id,p] of mesh){if(!p.link.open)continue;const b=makeEl('button','btn-secondary',p.name+' · Gerenciar');b.onclick=()=>openPersonAdmin(id);w.appendChild(b);}openModalNode('Controles da reunião',w);}
 
 
-async function openQuickMedia(kind){const w=makeEl('div','nm-device-menu');openModalNode(kind==='audio'?'Opções de áudio':'Opções de vídeo',w);try{const devices=await navigator.mediaDevices.enumerateDevices();for(const [type,label,fn] of (kind==='audio'?[['audioinput','Microfone',changeMicrophoneDevice],['audiooutput','Alto-falante',changeSpeakerDevice]]:[['videoinput','Câmera',changeCameraDevice]])){const l=makeEl('label',null,label),sel=document.createElement('select');const list=devices.filter(d=>d.kind===type);for(const [i,d] of list.entries()){const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||label+' '+(i+1);sel.append(o);}if(!list.length){const o=document.createElement('option');o.textContent='Nenhum dispositivo disponível';sel.append(o);sel.disabled=true;}sel.onchange=()=>Promise.resolve(fn(sel.value)).catch(e=>openInfoModal(label,e.message));l.append(sel);w.append(l);}}catch(e){w.append(makeEl('p',null,'Autorize câmera ou microfone para listar dispositivos.'));}const b=makeEl('button','btn-secondary','Configurações completas');b.onclick=()=>openSettingsModal(kind);w.append(b);}
+async function openQuickMedia(kind){const w=makeEl('div','nm-device-menu');openModalNode(kind==='audio'?'Opções de áudio':'Opções de vídeo',w);try{const devices=await navigator.mediaDevices.enumerateDevices();for(const [type,label,fn] of (kind==='audio'?[['audioinput','Microfone',changeMicrophoneDevice],['audiooutput','Alto-falante',changeSpeakerDevice]]:[['videoinput','Câmera',changeCameraDevice]])){const l=makeEl('label',null,label),sel=document.createElement('select');const list=devices.filter(d=>d.kind===type);for(const [i,d] of list.entries()){const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||label+' '+(i+1);sel.append(o);}if(!list.length){const o=document.createElement('option');o.textContent='Nenhum dispositivo disponível';sel.append(o);sel.disabled=true;}sel.onchange=()=>Promise.resolve(fn(sel.value)).catch(e=>openInfoModal(label,e.message));l.append(sel);w.append(l);}}catch(e){w.append(makeEl('p',null,'Autorize câmera ou microfone para listar dispositivos.'));}if(kind==='video'){const l=makeEl('label');const c=document.createElement('input');c.type='checkbox';c.checked=!!appState.media.mirror;c.onchange=()=>nmSetMirror(c.checked);l.append(c,document.createTextNode(' Espelhar vídeo (para mim e participantes)'));w.append(l);}const b=makeEl('button','btn-secondary','Configurações completas');b.onclick=()=>openSettingsModal(kind);w.append(b);}
 
     if(!['360p','480p','720p'].includes(appState.media.resolution)) appState.media.resolution='720p';
     appState.media.effectType='none';
@@ -5437,5 +5437,7 @@ openProfileModal=function(){if(!currentAuthUser?.uid)return openAuthModal('login
 </script>
 <style>.nm-google-login{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;margin-top:12px;font-weight:600}</style><script>
 (()=>{const old=openProfileModal;openProfileModal=function(...args){const r=old(...args);if(currentAuthUser?.uid){const w=document.querySelector('.nm-account');if(w){const b=document.createElement('button');b.type='button';b.className='btn-secondary';const linked=currentAuthUser.providerData?.some(p=>p.providerId==='google.com');b.textContent=linked?'Google vinculado':'Vincular conta Google';b.disabled=!!linked;b.onclick=()=>window.nmLinkGoogle();w.append(b)}}return r}})();
+</script><script>
+function nmSetMirror(on){appState.media.mirror=!!on;persistAppState();document.getElementById('lobbyPreviewContainer')?.classList.toggle('mirrored',!!on);const c=document.getElementById('nmLobbyMirror');if(c)c.checked=!!on;if(currentMeeting){renderParticipantsView();syncPeerTracks();}}
 </script></body>
 </html>
