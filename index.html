@@ -2521,26 +2521,23 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
       remoteParticipantMap.set(id, existing);
     }
 
+    const nmPlaying = new WeakSet();
+    function nmPlay(el){
+      if(!el?.isConnected||!el.srcObject||!el.paused||nmPlaying.has(el))return;
+      nmPlaying.add(el);
+      Promise.resolve(el.play()).catch(err=>{
+        if(err.name==='NotAllowedError'&&el.tagName==='AUDIO'&&!el.muted){
+          let btn=document.getElementById('nmAudioUnlock');
+          if(!btn){btn=document.createElement('button');btn.id='nmAudioUnlock';btn.className='btn-primary';btn.textContent='Ativar áudio';btn.style.cssText='position:fixed;top:80px;right:16px;z-index:9999';document.body.append(btn);btn.onclick=()=>{btn.remove();for(const a of remoteAudioEls.values())nmPlay(a);};}
+        }else if(err.name!=='AbortError')console.warn('Reprodução:',err);
+      }).finally(()=>nmPlaying.delete(el));
+    }
     function attachRemoteAudioElement(participantId, mediaStreamTrack) {
-      let audioEl = remoteAudioEls.get(participantId);
-      if (!audioEl) {
-        audioEl = document.createElement("audio");
-        audioEl.autoplay = true;
-        audioEl.playsInline = true;
-        document.getElementById("remoteAudioBank").appendChild(audioEl);
-        remoteAudioEls.set(participantId, audioEl);
-      }
-      const ms = audioEl.srcObject instanceof MediaStream ? audioEl.srcObject : new MediaStream();
-      ms.getAudioTracks().forEach((t) => ms.removeTrack(t));
-      ms.addTrack(mediaStreamTrack);
-      audioEl.srcObject = ms;
+      let audioEl=remoteAudioEls.get(participantId);
+      if(!audioEl){audioEl=document.createElement('audio');audioEl.autoplay=true;audioEl.playsInline=true;document.getElementById('remoteAudioBank').appendChild(audioEl);remoteAudioEls.set(participantId,audioEl);}
       audioEl.muted=!nmSameRoom(participantId.replace(/:screen$/,''));
-      audioEl.play().catch((err) => {
-        console.warn("Autoplay de áudio bloqueado:", err);
-        openInfoModal("Ativar áudio remoto", "Clique em 'Confirmar' para liberar a reprodução de áudio dos participantes.", () => {
-          remoteAudioEls.forEach((a) => a.play().catch(() => {}));
-        });
-      });
+      if(audioEl.srcObject?.getAudioTracks()[0]!==mediaStreamTrack)audioEl.srcObject=new MediaStream([mediaStreamTrack]);
+      nmPlay(audioEl);
     }
 
     async function connectToLiveKit(roomCode, participantName) {
@@ -2960,6 +2957,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
 
       allCards.forEach((p) => {
         const isPinned = appState.layout.pinnedId === p.id;
+        const previous=oldTiles.get(p.id);
         const tile = makeEl(
           "div",
           `video-tile ${p.mirrored ? "mirrored" : ""} ${p.handUp ? "hand-up" : ""} ${p.speaking ? "speaking" : ""} ${p.isScreen ? "screen-tile" : ""} ${isPinned ? "pinned" : ""}`
@@ -2984,13 +2982,16 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         tile.appendChild(topBtns);
 
         if (p.stream && p.stream.getVideoTracks().length > 0 && !p.camOff) {
-          const v = document.createElement("video");
+          const sameVideo=previous?.querySelector("video")?.srcObject?.getVideoTracks()[0]===p.stream.getVideoTracks()[0];
+          const v = document.createElement(sameVideo?"div":"video");
+          if(!sameVideo){
           v.autoplay = true;
           v.playsInline = true;
           v.muted = true; // Áudio remoto roda em elementos <audio> independentes
           v.srcObject = p.stream;
           const updateRatio=()=>{if(!v.videoWidth||!v.videoHeight)return;const r=v.videoWidth/v.videoHeight;tile.dataset.videoRatio=r<0.85?"9:16":r>1.5?"16:9":"4:3";v.style.aspectRatio=String(r);};v.addEventListener("loadedmetadata",updateRatio);v.addEventListener("resize",updateRatio);updateRatio();
-          if(!oldTiles.get(p.id)?.querySelector("video") || oldTiles.get(p.id).querySelector("video").srcObject!==p.stream)v.play().catch(err => console.warn("Reprodução de vídeo:",err));
+          
+          }
           tile.appendChild(v);
         } else {
           tile.appendChild(makeEl("div", "avatar-circle", p.name.trim().charAt(0).toUpperCase() || "P"));
@@ -3005,9 +3006,10 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         badgeRow.appendChild(pills);
         tile.appendChild(badgeRow);
         const old=oldTiles.get(p.id), oldVideo=old?.querySelector('video'), newVideo=tile.querySelector('video');
-        if(oldVideo&&newVideo&&oldVideo.srcObject===p.stream){old.className=tile.className;old.querySelector('.tile-top-actions')?.replaceWith(topBtns);old.querySelector('.tile-badge-row')?.replaceWith(badgeRow);fsBtn.onclick=()=>old.requestFullscreen?.().catch(()=>{});oldTiles.delete(p.id);}else if(old){old.replaceWith(tile);oldTiles.delete(p.id);}else grid.appendChild(tile);
+        if(oldVideo&&p.stream&&!p.camOff&&oldVideo.srcObject?.getVideoTracks()[0]===p.stream.getVideoTracks()[0]){old.className=tile.className;old.querySelector('.tile-top-actions')?.replaceWith(topBtns);old.querySelector('.tile-badge-row')?.replaceWith(badgeRow);fsBtn.onclick=()=>old.requestFullscreen?.().catch(()=>{});oldTiles.delete(p.id);}else if(old){old.replaceWith(tile);oldTiles.delete(p.id);}else grid.appendChild(tile);
       });
       for(const t of oldTiles.values())t.remove();
+      for(const v of grid.querySelectorAll("video"))nmPlay(v);
       for(const [i,p] of allCards.entries()){const t=[...grid.children].find(x=>x.dataset.pid===p.id);if(t&&grid.children[i]!==t)grid.insertBefore(t,grid.children[i]||null);}
 
       peopleTiles.forEach((p) => {
@@ -4310,7 +4312,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         lkRoom = null;
       }
       remoteAudioEls.forEach((el) => el.remove());
-      remoteAudioEls.clear();
+      remoteAudioEls.clear();document.getElementById("nmAudioUnlock")?.remove();
       remoteStreamMap.clear();
       remoteParticipantMap.clear();
 
@@ -5153,7 +5155,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
     function broadcastDataChannel(o){for(const p of mesh.values())if((!['chat','reaction','hand'].includes(o.type)||nmSameRoom(p.id))&&(!o.targetId||o.targetId==='everyone'||o.targetId===p.id))send(p,{kind:'app',data:o});}
     function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);for(const c of Object.values(p.out||{}))c.call.close();for(const c of Object.values(p.incoming||{}))c.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
     function closePeerRoom(){peerGeneration++;clearInterval(mediaWatch);mediaWatch=null;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;mediaPeer?.destroy();mediaPeer=null;}
-    function liveTracks(kind){return (kind==='screen'?(isScreenSharing?screenStream?.getTracks():[]):[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null]).filter(t=>t&&t.readyState==='live');}
+    function liveTracks(kind){return (kind==='screen'?(isScreenSharing?(screenStream?.getTracks()||[]):[]):[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null]).filter(t=>t&&t.readyState==='live');}
     function syncOne(p){if(mesh.get(p.id)!==p)return;if(!nmSameRoom(p.id))for(const c of Object.values(p.incoming))c.close();for(const kind of ['camera','screen']){const tracks=nmSameRoom(p.id)?liveTracks(kind):[];const key=tracks.map(t=>t.id).join('|');const old=p.out[kind];if(old?.key===key){const pc=old.call.peerConnection;const bad=pc&&(["failed","closed"].includes(pc.connectionState)||["failed","closed"].includes(pc.iceConnectionState));const stalled=Date.now()-old.started>30000&&(!pc||!(["connected","completed"].includes(pc.iceConnectionState)));if(!bad&&!stalled)continue;}if(old){delete p.out[kind];old.call.close();}if(!tracks.length||!mediaPeer?.open)continue;
       p.nextDial??={};if(Date.now()<(p.nextDial[kind]||0))continue;
       p.nextDial[kind]=Date.now()+5000;
@@ -5185,7 +5187,7 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
         if(!active())return;
         mediaPeer.on('error',e=>{if(active())peerStatus('Conexão: '+e.message);});
         mediaPeer.on('disconnected',()=>{if(active()&&!mediaPeer.destroyed)try{mediaPeer.reconnect();}catch(e){console.warn(e);}});
-        mediaPeer.on('call',async call=>{const remote=call.peer.slice(peerId('').length),kind=call.metadata?.kind;try{if(call.metadata?.protocol!=='nm-peer-v2'||!['camera','screen'].includes(kind)||call.peer!==peerId(remote)||remote===id){call.close();return;}const snap=await root.child('members/'+remote).once('value'),me=await own.once('value');if(!active()||!snap.exists()||!me.exists()||!nmSameRoom(remote)){call.close();return;}let p=mesh.get(remote);if(!p){bind(makeLink(remote),false);p=mesh.get(remote);p.name=snap.val()?.name||'Participante';upsertRemoteParticipant({identity:remote,name:p.name});}const old=p.incoming[kind];p.incoming[kind]=call;old?.close();const clear=()=>{if(p.incoming[kind]!==call)return;delete p.incoming[kind];const audioKey=kind==='screen'?remote+':screen':remote;remoteAudioEls.get(audioKey)?.remove();remoteAudioEls.delete(audioKey);if(kind==='screen')p.screen=null;else remoteStreamMap.delete(remote);applyState(p);};call.on('close',clear);call.on('error',()=>{clear();call.close();});call.on('stream',stream=>{if(!active()||p.incoming[kind]!==call||!nmSameRoom(remote))return;const audio=stream.getAudioTracks()[0],video=stream.getVideoTracks()[0];if(audio)attachRemoteAudioElement(kind==='screen'?remote+':screen':remote,audio);if(kind==='screen')p.screen=video?new MediaStream([video]):null;else if(video)remoteStreamMap.set(remote,new MediaStream([video]));applyState(p);});call.answer();}catch(e){call.close();console.warn(e);}});
+        mediaPeer.on('call',async call=>{const remote=call.peer.slice(peerId('').length),kind=call.metadata?.kind;try{if(call.metadata?.protocol!=='nm-peer-v2'||!['camera','screen'].includes(kind)||call.peer!==peerId(remote)||remote===id){call.close();return;}const snap=await root.child('members/'+remote).once('value'),me=await own.once('value');if(!active()||!snap.exists()||!me.exists()||!nmSameRoom(remote)){call.close();return;}let p=mesh.get(remote);if(!p){bind(makeLink(remote),false);p=mesh.get(remote);p.name=snap.val()?.name||'Participante';upsertRemoteParticipant({identity:remote,name:p.name});}const old=p.incoming[kind];p.incoming[kind]=call;old?.close();const clear=()=>{if(p.incoming[kind]!==call)return;delete p.incoming[kind];const audioKey=kind==='screen'?remote+':screen':remote;remoteAudioEls.get(audioKey)?.remove();remoteAudioEls.delete(audioKey);if(kind==='screen')p.screen=null;else remoteStreamMap.delete(remote);applyState(p);};call.on('close',clear);call.on('error',()=>{clear();call.close();});call.on('stream',stream=>{if(!active()||p.incoming[kind]!==call||!nmSameRoom(remote))return;const audio=stream.getAudioTracks()[0],video=stream.getVideoTracks()[0];const ak=kind==='screen'?remote+':screen':remote;if(audio)attachRemoteAudioElement(ak,audio);else{remoteAudioEls.get(ak)?.remove();remoteAudioEls.delete(ak);}if(kind==='screen'){if(p.screen?.getVideoTracks()[0]!==video)p.screen=video?new MediaStream([video]):null;}else if(video){if(remoteStreamMap.get(remote)?.getVideoTracks()[0]!==video)remoteStreamMap.set(remote,new MediaStream([video]));}else remoteStreamMap.delete(remote);applyState(p);});call.answer();}catch(e){call.close();console.warn(e);}});
         mediaWatch=setInterval(()=>{if(!active())return;if(mediaPeer?.disconnected&&!mediaPeer.destroyed)try{mediaPeer.reconnect();}catch(e){}syncPeerTracks();nmMediaHealth();meshStatus();},3000);
         node.mediaId=peerId;
         function makeLink(remote){if(links.has(remote))return links.get(remote);const handlers={}, pending=[];let dc=null;
@@ -5501,10 +5503,10 @@ function nmMediaHealth(){
   }
  }
 }
-function nmResumeMedia(){if(!mediaPeer)return;for(const a of remoteAudioEls.values())if(!a.muted)a.play().catch(()=>{});syncPeerTracks();nmMediaHealth();}
+function nmResumeMedia(){if(!mediaPeer)return;for(const a of remoteAudioEls.values())if(!a.muted)nmPlay(a);syncPeerTracks();nmMediaHealth();}
 window.addEventListener('online',nmResumeMedia);
 window.addEventListener('pageshow',nmResumeMedia);
-document.addEventListener('pointerdown',()=>{if(mediaPeer)for(const a of remoteAudioEls.values())if(!a.muted&&a.paused)a.play().catch(()=>{});},{passive:true});
+document.addEventListener('pointerdown',()=>{if(mediaPeer)for(const a of remoteAudioEls.values())if(!a.muted&&a.paused)nmPlay(a);},{passive:true});
 window.addEventListener('offline',()=>{if(mediaPeer)peerStatus('Sem internet. Aguardando reconexão…');});document.addEventListener('visibilitychange',()=>{if(!document.hidden)nmResumeMedia();});
 const nmOriginalSettings=renderSettingsTabBody;
 renderSettingsTabBody=function(tab){nmOriginalSettings(tab);if(tab!=='diagnostic')return;const pane=document.getElementById('settingsTabContent');if(!pane)return;const out=document.createElement('pre');out.style.whiteSpace='pre-wrap';const refresh=()=>{const lines=['HTTPS: '+(isSecureContext?'OK':'necessário'),'Câmera/microfone: '+(navigator.mediaDevices?.getUserMedia?'disponível':'indisponível'),'Compartilhar tela: '+(navigator.mediaDevices?.getDisplayMedia?'disponível':'indisponível'),'PeerJS: '+(mediaPeer?.open?'conectado':'não conectado')];for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;lines.push(p.name+': '+['camera','screen'].map(k=>k+' entrada '+(p.incoming[k]?.peerConnection?.iceConnectionState||'—')+' / saída '+(p.out[k]?.call.peerConnection?.iceConnectionState||'—')).join(' | '));}out.textContent=lines.join('\n');};const b=document.createElement('button');b.className='btn-secondary';b.textContent='Atualizar diagnóstico';b.onclick=refresh;pane.append(b,out);refresh();};
