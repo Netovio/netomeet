@@ -5196,7 +5196,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const stateChanged=()=>{if(p.rtc!==r)return;if((pc.connectionState||pc.iceConnectionState)==='connected'){r.disconnected=0;nmCheckRoute(r);}else if((pc.connectionState||pc.iceConnectionState)==='disconnected')r.disconnected=Date.now();meshStatus();};pc.onconnectionstatechange=stateChanged;pc.oniceconnectionstatechange=stateChanged;
       if(offerer&&!pc.addTransceiver)throw Error('Este navegador não suporta negociação de mídia moderna');if(offerer)r.slots=nmSlots.map(k=>pc.addTransceiver(k,{direction:'sendrecv'}));return r;
     }
-    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=tracks[i]||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true);}} }
+    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&(i===1||i===2)?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,!!tracks[2]);}} }
     function nmQueue(p,r,fn){r.chain=r.chain.then(async()=>{if(p.rtc===r)await fn();}).catch(e=>console.warn('NetoMeet RTC',e));return r.chain;}
     async function nmAddIce(r,c){const key=JSON.stringify([c.candidate,c.sdpMid,c.sdpMLineIndex]);if(r.seenIce.has(key))return;await r.pc.addIceCandidate(c);r.seenIce.add(key);}async function nmRemote(r,d){await r.pc.setRemoteDescription(d);for(const c of r.pending.splice(0))await nmAddIce(r,c).catch(console.warn);}
 function nmVoiceSdp(d){
@@ -5265,7 +5265,7 @@ function nmVoiceSdp(d){
     function bind(link,offerer){if(mesh.has(link.peer))return;const p={id:link.peer,link,out:{},incoming:{},name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();
       link.on('open',()=>{if(!alive())return;send(p,{kind:'hello',name:(appState.profile.name+' '+appState.profile.lastName).trim()});syncOne(p);if(peerNode.id===roleOwner)sendAdminState(p);});
       link.on('data',m=>{queue=queue.then(async()=>{if(!alive()||!m||typeof m!=='object')return;if(m.kind==='reject'){drop(p);peerStatus('Sala cheia');return;}if(m.kind==='roster'&&p.id===hostId&&peerNode.id!==hostId){for(const id of (Array.isArray(m.ids)?m.ids:[]).slice(0,LIMIT-2))if(typeof id==='string'&&id!==peerNode.id&&!mesh.has(id)&&mesh.size<LIMIT-1)bind(peerNode.connect(id,{reliable:true}),false);}
-      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
+      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(m.data.type==='nm_bandwidth'){if(p.rtc?.token===m.data.token&&[0,1,2,3].includes(m.data.level)){p.rtc.remoteBandwidth=m.data.level;nmBandwidthPaint();}return;}if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
     let roleOwner='',coHosts=new Set();
     function adminAllowed(id){return Boolean(id)&&(id===roleOwner||coHosts.has(id));}
     function refreshRoles(){currentMeeting.isHost=peerNode?.id===roleOwner;currentMeeting.isCoHost=coHosts.has(peerNode?.id);for(const id of ['menuHostControlsBtn','drawerHostBtn'])document.getElementById(id)?.classList.toggle('hidden',!adminAllowed(peerNode?.id));document.getElementById('roomLockBadge')?.classList.toggle('hidden',!currentMeeting.locked);renderParticipantsView();}
@@ -5508,11 +5508,11 @@ async function nmLimitSender(sender,slot,relay,level=0,sharing=false){
  if(!sender.track||nmSenderLocks.has(sender))return false;nmSenderLocks.add(sender);
  try{
  const p=sender.getParameters();if(!p.encodings?.length)return false;
- const count=Math.max(1,mesh.size),screen=slot===2;
+ const count=Math.max(1,mesh.size),screen=slot===2; relay=relay||level>0; level=Math.min(level,2);
  for(const e of p.encodings){
  if(sender.track.kind==='video'){
  const settings=sender.track.getSettings?.()||{};
- const target=relay?(screen?240:(level||sharing?144:240)):(screen?720:480);
+ const target=screen?(relay||level?240:720):(level|| (relay&&sharing)?144:relay?240:480);
  const short=Math.min(settings.width||target,settings.height||target);
  e.scaleResolutionDownBy=Math.max(1,short/target);
  e.maxBitrate=Math.floor((relay?(screen?[200000,130000,80000][level]:(sharing?Math.min(85000,[200000,100000,50000][level]):[200000,100000,50000][level])):(screen?900000:500000))/count);
@@ -5532,16 +5532,34 @@ async function nmCheckRoute(r){
  if(!pair)return;
  const relay=[stats.get(pair.localCandidateId),stats.get(pair.remoteCandidateId)].some(x=>x?.candidateType==='relay');
  const sharing=!!r.slots[2]?.sender.track, now=Date.now();
- let demand=sharing?300000:240000, limited=false,loss=0;
- stats.forEach(x=>{if(x.type==='outbound-rtp'&&x.kind==='video'&&x.qualityLimitationReason==='bandwidth')limited=true;
- if(x.type==='remote-inbound-rtp'&&Number.isFinite(x.fractionLost))loss=Math.max(loss,x.fractionLost);});
+ let limited=false,loss=0,stalled=false;
+ const camera=r.slots[1]?.sender.track;
+ stats.forEach(x=>{
+ if(x.type==='outbound-rtp'&&x.kind==='video'&&x.active!==false&&x.bytesSent>0){
+ if(x.qualityLimitationReason==='bandwidth')limited=true;
+ if(Number.isFinite(x.framesPerSecond)&&x.framesPerSecond<3)stalled=true;
+ }
+ if(x.type==='remote-inbound-rtp'&&Number.isFinite(x.fractionLost))loss=Math.max(loss,x.fractionLost);
+ });
  const bw=pair.availableOutgoingBitrate;
- const bad=relay&&(limited||loss>.04||(Number.isFinite(bw)&&bw<demand));
- const severe=relay&&(loss>.12||(Number.isFinite(bw)&&bw<100000));
  r.level??=0;
- if(bad||severe){r.goodSince=0;r.badSince??=now;if(severe||now-r.badSince>=4000){r.level=Math.min(2,r.level+1);r.badSince=now;}}
- else{r.badSince=null;r.goodSince??=now;if(now-r.goodSince>=20000){r.level=Math.max(0,r.level-1);r.goodSince=now;}}
- if(!relay)r.level=0;
+ const demand=r.level===3?90000:r.level===2?(sharing?150000:80000):r.level===1?(sharing?220000:130000):(sharing?300000:240000);
+ const bad=limited||stalled||loss>.04||(Number.isFinite(bw)&&bw<demand);
+ const oldLevel=r.level;
+ if(bad){r.goodSince=0;r.badSince??=now;
+ if(now-r.badSince>=(r.level===2?12000:4000)){r.level=Math.min(3,r.level+1);r.badSince=now;}}
+ else{r.badSince=null;r.goodSince||=now;
+ if(now-r.goodSince>=20000){r.level=Math.max(0,r.level-1);r.goodSince=now;}}
+ if(oldLevel!==r.level){
+ const peer=[...mesh.values()].find(p=>p.rtc===r);
+ if(peer){await nmQueue(peer,r,()=>nmReplace(peer,r));r.limitKey=null;}
+ }
+ const peer=[...mesh.values()].find(p=>p.rtc===r);
+ const announced=r.level===3?3:r.level|| (relay&&sharing?1:0);
+ if(peer&&r.announced!==announced){
+ if(send(peer,{kind:'app',data:{type:'nm_bandwidth',level:announced,token:r.token}}))r.announced=announced;
+ }
+ nmBandwidthPaint();
  const key=[relay,mesh.size,r.level,sharing,...r.slots.map(t=>t.sender.track?.id||'-')].join(':');
  if(r.limitKey!==key){
  const results=await Promise.all(r.slots.map((t,i)=>t.sender.track?nmLimitSender(t.sender,i,relay,r.level,sharing):true));
@@ -5576,5 +5594,35 @@ document.addEventListener('pointerdown',()=>{if(peerNode)for(const a of remoteAu
 window.addEventListener('offline',()=>{if(peerNode)peerStatus('Sem internet. Aguardando reconexão…');});document.addEventListener('visibilitychange',()=>{if(!document.hidden)nmResumeMedia();});
 const nmOriginalSettings=renderSettingsTabBody;
 renderSettingsTabBody=function(tab){nmOriginalSettings(tab);if(tab!=='diagnostic')return;const pane=document.getElementById('settingsTabContent');if(!pane)return;const out=document.createElement('pre');out.style.whiteSpace='pre-wrap';const refresh=()=>{const lines=['HTTPS: '+(isSecureContext?'OK':'necessário'),'Câmera/microfone: '+(navigator.mediaDevices?.getUserMedia?'disponível':'indisponível'),'Compartilhar tela: '+(navigator.mediaDevices?.getDisplayMedia?'disponível':'indisponível'),'PeerJS: '+(mediaPeer?.open?'conectado':'não conectado')];for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;lines.push(p.name+': '+['camera','screen'].map(k=>k+' entrada '+(p.incoming[k]?.peerConnection?.iceConnectionState||'—')+' / saída '+(p.out[k]?.call.peerConnection?.iceConnectionState||'—')).join(' | '));}out.textContent=lines.join('\n');};const b=document.createElement('button');b.className='btn-secondary';b.textContent='Atualizar diagnóstico';b.onclick=refresh;pane.append(b,out);refresh();};
+</script><style>
+.video-tile.nm-economy:not(.screen-tile) video{width:auto!important;height:auto!important;max-width:min(100%,256px)!important;max-height:144px!important;object-fit:contain!important}
+.video-tile.nm-audio-only video,.video-tile.nm-audio-only .avatar-circle{visibility:hidden!important}
+.nm-band-label{position:absolute;z-index:8;top:42px;left:8px;right:8px;text-align:center;background:#33254d;color:white;border-radius:8px;padding:7px;font-size:12px;pointer-events:none}
+#nmBandwidthBanner{padding:8px;text-align:center;background:#eee5ff;color:#432078;font-size:13px;border-radius:8px;margin:4px}
+</style><script>
+function nmBandwidthPaint(){
+ const grid=document.getElementById('participantsGridEl');if(!grid)return;
+ const peers=[...mesh.values()].filter(p=>p.rtc&&nmSameRoom(p.id));
+ const local=Math.max(0,...peers.map(p=>p.rtc.announced||0));
+ const max=Math.max(local,...peers.map(p=>p.rtc.remoteBandwidth||0));
+ let banner=document.getElementById('nmBandwidthBanner');
+ if(!banner){banner=document.createElement('div');banner.id='nmBandwidthBanner';banner.setAttribute('role','status');grid.before(banner);}
+ banner.hidden=!max;banner.style.display=max?'':'none';
+ banner.textContent=max===3?'Economia de banda ativada — vídeo pausado na conexão afetada; áudio priorizado.':max===2?'Economia de banda ativada — vídeo reduzido a 144p.':'Banda baixa — qualidade da câmera reduzida para 144p.';
+ for(const tile of grid.querySelectorAll('[data-pid]')){
+ const id=tile.dataset.pid,screen=tile.classList.contains('screen-tile');
+ const peer=mesh.get(screen?id.replace(/^screen-/,''):id);
+ const level=id==='local-user'||id==='screen-local'?local:peer?.rtc?.remoteBandwidth||0;
+ tile.classList.toggle('nm-economy',!screen&&level>=2);
+ tile.classList.toggle('nm-audio-only',level===3);
+ let label=tile.querySelector('.nm-band-label');
+ if(level&&(!screen||level===3)){
+ if(!label){label=document.createElement('div');label.className='nm-band-label';tile.append(label);}
+ label.textContent=level===3?'Economia de banda ativada • somente áudio':level===2?'Economia de banda ativada • 144p':'Banda baixa • 144p';
+ }else label?.remove();
+ }
+}
+const nmBandwidthRender=renderParticipantsView;
+renderParticipantsView=function(...args){const result=nmBandwidthRender(...args);nmBandwidthPaint();return result;};
 </script></body>
 </html>
