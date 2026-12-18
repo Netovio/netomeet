@@ -448,10 +448,10 @@ function nmStartRecordingClock(draw){nmStopRecordingClock();let last=0;const tic
 <script>
 (()=>{if(!window.queueMicrotask)window.queueMicrotask=f=>Promise.resolve().then(f);if(!window.RTCPeerConnection)window.RTCPeerConnection=window.webkitRTCPeerConnection||window.mozRTCPeerConnection;const n=navigator;if(!n.mediaDevices&& (n.getUserMedia||n.webkitGetUserMedia||n.mozGetUserMedia)){try{Object.defineProperty(n,'mediaDevices',{value:{getUserMedia:c=>new Promise((a,b)=>(n.getUserMedia||n.webkitGetUserMedia||n.mozGetUserMedia).call(n,c,a,b)),enumerateDevices:()=>Promise.resolve([])}})}catch(e){}}})();
 function nmId(){if(crypto.randomUUID)return crypto.randomUUID();return Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
-function nmDescription(d){return {type:d.type,sdp:d.sdp};}
+function nmDescription(d,relay=true){return {type:d.type,sdp:relay?d.sdp:d.sdp.replace(/^a=candidate:.*\r?\n/gm, "")};}
 function nmCandidate(c){return {candidate:c.candidate,sdpMid:c.sdpMid,sdpMLineIndex:c.sdpMLineIndex,usernameFragment:c.usernameFragment||null};}
 function nmCapabilities(){const p=window.RTCPeerConnection?.prototype;return {rtc:!!p,transceivers:!!p?.addTransceiver,replace:!!window.RTCRtpSender?.prototype?.replaceTrack,codec:!!window.RTCRtpTransceiver?.prototype?.setCodecPreferences,restart:!!p?.restartIce,screen:!!navigator.mediaDevices?.getDisplayMedia,record:!!window.MediaRecorder,storage:!!window.indexedDB,secure:window.isSecureContext};}
-async function nmCapture(options){try{return await navigator.mediaDevices.getUserMedia(options)}catch(e){if(!['OverconstrainedError','ConstraintNotSatisfiedError','NotFoundError','TypeError'].includes(e.name))throw e;return navigator.mediaDevices.getUserMedia({audio:!!options.audio,video:!!options.video});}}
+async function nmCapture(options){try{return await navigator.mediaDevices.getUserMedia(options)}catch(e){if(!['OverconstrainedError','ConstraintNotSatisfiedError','NotFoundError','TypeError'].includes(e.name))throw e;return navigator.mediaDevices.getUserMedia({audio:!!options.audio,video:options.video?{width:{max:854},height:{max:480}}:false});}}
 </script>
 <script>
 (()=>{
@@ -2223,9 +2223,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
     function buildVideoConstraints(deviceId = "") {
       const map = {
-        "360p": { width: { ideal: 640 }, height: { ideal: 360 } },
-        "480p": { width: { ideal: 640 }, height: { ideal: 480 } },
-        "720p": { width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 } }
+        "360p": { width: { ideal: 640, max: 640 }, height: { ideal: 360, max: 360 } },
+        "480p": { width: { ideal: 640, max: 854 }, height: { ideal: 480, max: 480 } }
       };
       return {
         deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -4486,7 +4485,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
               <option value="auto" ${appState.media.resolution === "auto" ? "selected" : ""}>Automática</option>
               <option value="360p" ${appState.media.resolution === "360p" ? "selected" : ""}>360p</option>
               <option value="480p" ${appState.media.resolution === "480p" ? "selected" : ""}>480p</option>
-              <option value="720p" ${appState.media.resolution === "720p" ? "selected" : ""}>720p (HD)</option>
             </select>
           </div>
           <label style="display:flex; gap:8px;"><input type="checkbox" ${appState.media.mirror ? "checked" : ""} onchange="nmSetMirror(this.checked)" /> Espelhar vídeo (para mim e participantes)</label>
@@ -5185,20 +5183,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const nmSamsung=/SamsungBrowser\//i.test(navigator.userAgent);
     function nmCompat(p){return nmSamsung||p.compatSamsung===true||p.rtcAttempt>0||!nmCapabilities().codec||p.capabilities?.codec===false;}
     function nmGatherCompat(pc){return new Promise(resolve=>{if(pc.iceGatheringState==='complete')return resolve();let timer;const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();};const check=()=>{if(pc.iceGatheringState==='complete')done();};pc.addEventListener('icegatheringstatechange',check);timer=setTimeout(done,8000);});}
-    async function nmPublishDescription(p,r,phase){if(r.compat&&r.mode!==2&&!r.relay)await nmGatherCompat(r.pc);if(p.rtc!==r)return;r.emit(phase,{description:nmDescription(r.pc.localDescription),compat:r.compat,mode:r.mode,relay:r.relay});r.published=true;r.publishedAt=Date.now();for(const c of r.localPending.splice(0))if(!r.pc.localDescription.sdp.includes(c.candidate))r.emit('ice',{candidate:c});}
+    async function nmPublishDescription(p,r,phase){if(r.compat&&r.mode!==2&&!r.relay)await nmGatherCompat(r.pc);if(p.rtc!==r)return;r.emit(phase,{description:nmDescription(r.pc.localDescription,r.relay),compat:r.compat,mode:r.mode,relay:r.relay});r.published=true;r.publishedAt=Date.now();for(const c of r.localPending.splice(0))if(!r.pc.localDescription.sdp.includes(c.candidate))r.emit('ice',{candidate:c});}
     function nmCodecCompat(r){if(!r.compat||r.mode===2)return;for(const t of r.slots){try{const kind=t.receiver.track.kind;const caps=RTCRtpReceiver.getCapabilities(kind)?.codecs||[];const preferred=kind==='audio'?'audio/opus':r.mode===1?'video/H264':'video/VP8';const ordered=[...caps.filter(c=>c.mimeType.toLowerCase()===preferred.toLowerCase()),...caps.filter(c=>c.mimeType.toLowerCase()!==preferred.toLowerCase())];if(ordered.length)t.setCodecPreferences?.(ordered);}catch(e){console.warn('Codec preference',e);}}}
 
     function nmCloseRtc(p){const r=p.rtc;p.rtc=null;if(r){r.pc.ontrack=null;r.pc.onicecandidate=null;r.pc.onconnectionstatechange=null;r.pc.oniceconnectionstatechange=null;r.pc.close();r.pending.length=0;r.localPending.length=0;r.seenIce.clear();} for(const k of [p.id,p.id+':screen']){const a=remoteAudioEls.get(k);if(a){a.pause();a.srcObject=null;a.remove();}remoteAudioEls.delete(k);}remoteStreamMap.delete(p.id);p.screen=null;}
     function nmNewRtc(p,token,offerer,mode=0,relay=false){nmCloseRtc(p);const compat=nmCompat(p),pc=new RTCPeerConnection({...nmIceConfig,iceServers:relay?nmTurnIce():nmIceConfig.iceServers,bundlePolicy:mode===1?'max-compat':compat?'balanced':'max-bundle',iceTransportPolicy:relay?'relay':'all'}),r={pc,token,offerer,compat,mode,relay,seenIce:new Set(),published:false,localPending:[],started:Date.now(),slots:[],pending:[],chain:Promise.resolve(),disconnected:0};p.rtc=r;
       const emit=(phase,data={})=>send(p,{kind:'direct-sdp',phase,token,...data});r.emit=emit;
-      pc.onicecandidate=e=>{if(p.rtc===r&&e.candidate){const c=nmCandidate(e.candidate);if(!r.published)r.localPending.push(c);else emit('ice',{candidate:c});}};
+      pc.onicecandidate=e=>{if(p.rtc===r&&e.candidate&&r.relay){const c=nmCandidate(e.candidate);if(!r.published)r.localPending.push(c);else emit('ice',{candidate:c});}};
       pc.ontrack=e=>{if(p.rtc!==r||!nmSameRoom(p.id))return;const i=pc.getTransceivers().indexOf(e.transceiver),t=e.track;if(i===0||i===3)attachRemoteAudioElement(p.id+(i===3?':screen':''),t);else if(i===1)remoteStreamMap.set(p.id,new MediaStream([t]));else if(i===2)p.screen=new MediaStream([t]);applyState(p);};
       const stateChanged=()=>{if(p.rtc!==r)return;if((pc.connectionState||pc.iceConnectionState)==='connected'){r.disconnected=0;nmCheckRoute(r);}else if((pc.connectionState||pc.iceConnectionState)==='disconnected')r.disconnected=Date.now();meshStatus();};pc.onconnectionstatechange=stateChanged;pc.oniceconnectionstatechange=stateChanged;
       if(offerer&&!pc.addTransceiver)throw Error('Este navegador não suporta negociação de mídia moderna');if(offerer)r.slots=nmSlots.map(k=>pc.addTransceiver(k,{direction:'sendrecv'}));return r;
     }
     async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&(i===1||i===2)?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,!!tracks[2]);}} }
     function nmQueue(p,r,fn){r.chain=r.chain.then(async()=>{if(p.rtc===r)await fn();}).catch(e=>console.warn('NetoMeet RTC',e));return r.chain;}
-    async function nmAddIce(r,c){const key=JSON.stringify([c.candidate,c.sdpMid,c.sdpMLineIndex]);if(r.seenIce.has(key))return;await r.pc.addIceCandidate(c);r.seenIce.add(key);}async function nmRemote(r,d){await r.pc.setRemoteDescription(d);for(const c of r.pending.splice(0))await nmAddIce(r,c).catch(console.warn);}
+    async function nmAddIce(r,c){if(!r.relay)return;const key=JSON.stringify([c.candidate,c.sdpMid,c.sdpMLineIndex]);if(r.seenIce.has(key))return;await r.pc.addIceCandidate(c);r.seenIce.add(key);}async function nmRemote(r,d){await r.pc.setRemoteDescription(d);for(const c of r.pending.splice(0))await nmAddIce(r,c).catch(console.warn);}
 function nmVoiceSdp(d){
  if(!d?.sdp)return d;
  const sections=d.sdp.split(/(?=^m=)/m);
@@ -5213,13 +5211,13 @@ function nmVoiceSdp(d){
  }
  return {type:d.type,sdp:sections.join('')};
 }
-    function nmStartRtc(p,relay=false){if(relay&&!nmTurnAllowed()){nmBandIssue('TURN indisponível ou prazo expirado');return;}relay=nmBandMode==='relay'||(nmBandMode==='auto'&&relay);if(relay&&!nmTurnAllowed())return;const mode=(p.rtcAttempt||0)%3; p.rtcAttempt=(p.rtcAttempt||0)+1;const r=nmNewRtc(p,nmId(),true,mode,relay);nmQueue(p,r,async()=>{await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createOffer()));await nmPublishDescription(p,r,'offer');});}
+    function nmStartRtc(p,relay=false){if(relay&&!nmTurnAllowed()){nmBandIssue('TURN indisponível ou prazo expirado');return;}relay=nmBandMode==='relay'||relay;if(relay&&!nmTurnAllowed())return;const mode=(p.rtcAttempt||0)%3; p.rtcAttempt=(p.rtcAttempt||0)+1;const r=nmNewRtc(p,nmId(),true,mode,relay);nmQueue(p,r,async()=>{await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createOffer()));await nmPublishDescription(p,r,'offer');});}
     async function nmDirectSignal(p,m){if(!nmSameRoom(p.id)||typeof m.token!=='string')return;const leader=peerNode.id<p.id;let r=p.rtc;
-      if(m.phase==='offer'&&!leader&&m.description?.type==='offer'){if(r?.token===m.token)return;if(m.relay&&!nmTurnAllowed())return;if(nmBandMode==='direct'&&m.relay||nmBandMode==='relay'&&!m.relay)return;if(m.compat)p.compatSamsung=true;r=nmNewRtc(p,m.token,false,[0,1,2].includes(m.mode)?m.mode:0,m.relay===true);r.pending=(p.earlyIce?.get(m.token)||[]);p.earlyIce?.clear();await nmQueue(p,r,async()=>{await nmRemote(r,m.description);r.slots=r.pc.getTransceivers();for(const t of r.slots)t.direction='sendrecv';await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createAnswer()));await nmPublishDescription(p,r,'answer');});return;}
+      if(m.phase==='offer'&&!leader&&m.description?.type==='offer'){if(r?.token===m.token)return;if(m.relay&&!nmTurnAllowed())return;if(nmBandMode==='relay'&&!m.relay)return;if(m.compat)p.compatSamsung=true;r=nmNewRtc(p,m.token,false,[0,1,2].includes(m.mode)?m.mode:0,m.relay===true);r.pending=(p.earlyIce?.get(m.token)||[]);p.earlyIce?.clear();await nmQueue(p,r,async()=>{await nmRemote(r,m.description);r.slots=r.pc.getTransceivers();for(const t of r.slots)t.direction='sendrecv';await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createAnswer()));await nmPublishDescription(p,r,'answer');});return;}
       if(m.phase==='ice'&&m.candidate&&r?.token!==m.token){if(!leader){p.earlyIce??=new Map();if(p.earlyIce.size>8)p.earlyIce.clear();const list=p.earlyIce.get(m.token)||[];if(list.length<128)list.push(m.candidate);p.earlyIce.set(m.token,list);}return;}
       if(!r||r.token!==m.token)return;await nmQueue(p,r,async()=>{if(m.phase==='answer'&&leader&&r.pc.signalingState==='have-local-offer')await nmRemote(r,m.description);else if(m.phase==='ice'&&m.candidate){if(r.pc.remoteDescription)await nmAddIce(r,m.candidate);else r.pending.push(m.candidate);}});
     }
-    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,nmBandMode==='relay'||(nmBandMode==='auto'&&new URLSearchParams(location.search).get('turn')==='1'&&nmTurnAllowed()));r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=nmBandMode!=='direct'&&!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+10000;nmCloseRtc(p);r=null;}else{if(useRelay){nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
+    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,nmBandMode==='relay'||p.nmTestFallback===true);r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+10000;nmCloseRtc(p);r=null;}else{if(useRelay){p.nmTestFallback=true;nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
     async function syncPeerTracks(){for(const p of mesh.values())syncOne(p);}
     function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,mirrored:!!p.state.mirrored,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
     async function startPeerRoom(){
@@ -5280,7 +5278,7 @@ function nmVoiceSdp(d){
 
 async function openQuickMedia(kind){const w=makeEl('div','nm-device-menu');openModalNode(kind==='audio'?'Opções de áudio':'Opções de vídeo',w);try{const devices=await navigator.mediaDevices.enumerateDevices();for(const [type,label,fn] of (kind==='audio'?[['audioinput','Microfone',changeMicrophoneDevice],['audiooutput','Alto-falante',changeSpeakerDevice]]:[['videoinput','Câmera',changeCameraDevice]])){const l=makeEl('label',null,label),sel=document.createElement('select');const list=devices.filter(d=>d.kind===type);for(const [i,d] of list.entries()){const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||label+' '+(i+1);sel.append(o);}if(!list.length){const o=document.createElement('option');o.textContent='Nenhum dispositivo disponível';sel.append(o);sel.disabled=true;}sel.onchange=()=>Promise.resolve(fn(sel.value)).catch(e=>openInfoModal(label,e.message));l.append(sel);w.append(l);}}catch(e){w.append(makeEl('p',null,'Autorize câmera ou microfone para listar dispositivos.'));}if(kind==='video'){const l=makeEl('label');const c=document.createElement('input');c.type='checkbox';c.checked=!!appState.media.mirror;c.onchange=()=>nmSetMirror(c.checked);l.append(c,document.createTextNode(' Espelhar vídeo (para mim e participantes)'));w.append(l);}const b=makeEl('button','btn-secondary','Configurações completas');b.onclick=()=>openSettingsModal(kind);w.append(b);}
 
-    if(!['360p','480p','720p'].includes(appState.media.resolution)) appState.media.resolution='720p';
+    if(!['360p','480p','auto'].includes(appState.media.resolution)) appState.media.resolution='480p';
     appState.media.effectType='none';
     if(!localStorage.getItem('netomeet.adaptiveAudio.v2')) { Object.assign(appState.media,{noiseSuppression:true,echoCancellation:true,autoGainControl:true}); localStorage.setItem('netomeet.adaptiveAudio.v2','1'); persistAppState(); }
     applyVisualSettings();
@@ -5512,7 +5510,7 @@ async function nmLimitSender(sender,slot,relay,level=0,sharing=false){
  for(const e of p.encodings){
  if(sender.track.kind==='video'){
  const settings=sender.track.getSettings?.()||{};
- const target=screen?(relay||level?240:720):(level|| (relay&&sharing)?144:relay?240:480);
+ const target=screen?240:(level|| (relay&&sharing)?144:relay?240:480);
  const short=Math.min(settings.width||target,settings.height||target);
  e.scaleResolutionDownBy=Math.max(1,short/target);
  e.maxBitrate=Math.floor((relay?(screen?[200000,130000,80000][level]:(sharing?Math.min(85000,[200000,100000,50000][level]):[200000,100000,50000][level])):(screen?900000:500000))/count);
@@ -5618,11 +5616,11 @@ renderParticipantsView=function(...args){const result=nmBandwidthRender(...args)
 </script><script>
 let nmBandShownUntil=0;
 let nmBandMode='auto',nmBandRevision='',nmBandRoot=null,nmBandReports={},nmBandLast='',nmBandWriteAt=0,nmBandOwner='',nmBandPending=false;
-const nmBandNames={auto:'Automático',direct:'Banda 1 — direta',relay:'Banda 2 — TURN'};
+const nmBandNames={auto:'Automático',direct:'Banda 1 — teste de falha',relay:'Banda 2 — TURN'};
 async function nmBandInit(root,id,owner,listen,active){
  nmBandShownUntil=Date.now()+5000;nmBandRoot=root;nmBandOwner=owner;nmBandMode='auto';nmBandRevision='';nmBandReports={};nmBandLast='';nmBandWriteAt=0;nmBandPending=false;
  const ref=root.child('bandMode');
- function apply(v){if(!active())return;const mode=v?.mode||'auto';if(!Object.hasOwn(nmBandNames,mode)||v&&v.by!==nmBandOwner)return;const rev=v?.revision||'';if(rev===nmBandRevision&&mode===nmBandMode)return;nmBandShownUntil=Date.now()+5000;nmBandMode=mode;nmBandRevision=rev;nmBandPending=true;nmBandLast='';for(const p of mesh.values()){nmCloseRtc(p);p.nextDirectAt=0;p.rtcAttempt=0;}syncPeerTracks();nmBandPaint();}
+ function apply(v){if(!active())return;const mode=v?.mode||'auto';if(!Object.hasOwn(nmBandNames,mode)||v&&v.by!==nmBandOwner)return;const rev=v?.revision||'';if(rev===nmBandRevision&&mode===nmBandMode)return;nmBandShownUntil=Date.now()+5000;nmBandMode=mode;nmBandRevision=rev;nmBandPending=true;nmBandLast='';for(const p of mesh.values()){nmCloseRtc(p);p.nextDirectAt=0;p.rtcAttempt=0;p.nmTestFallback=false;}syncPeerTracks();nmBandPaint();}
  apply((await ref.once('value')).val());listen(ref,'value',x=>apply(x.val()));
  const own=root.child('bandReports/'+id);await own.onDisconnect().remove();listen(root.child('bandReports'),'value',x=>{if(active()){nmBandReports=x.val()||{};nmBandPaint();}});
 }
