@@ -472,7 +472,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 <style> #callRoomScreen video {image-rendering:auto;} </style>
-<style>.nm-tile-band{position:absolute;bottom:40px;left:10px;z-index:9;background:#33254d;color:white;padding:5px 9px;border-radius:7px;font-size:12px;pointer-events:none}.video-tile[data-pid="local-user"] video{max-width:100%;max-height:100%;}</style><style>#participantsGridEl.nm-presenting{display:grid!important;grid-template-columns:repeat(var(--nm-cols),minmax(0,1fr))!important;grid-auto-rows: minmax(65px,100px);align-content:stretch;overflow:auto}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){min-height:65px;max-height:100px}#participantsGridEl.nm-presenting .screen-tile{grid-column:1/-1;min-height: min(45vh,360px);height:100%;}#participantsGridEl.nm-presenting .screen-tile video{object-fit:contain!important}</style></head>
+</head>
 <body>
   <!-- Contêiner invisível para elementos <audio> remotos independentes -->
   <div id="remoteAudioBank" class="hidden" aria-hidden="true"></div>
@@ -2224,13 +2224,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     function buildVideoConstraints(deviceId = "") {
       const map = {
         "360p": { width: { ideal: 640 }, height: { ideal: 360 } },
-        "480p": { width: { ideal: 640 }, height: { ideal: 480 } },
+        "480p": { width: { ideal: 854 }, height: { ideal: 480 } },
         "720p": { width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 } }
       };
       return {
         deviceId: deviceId ? { exact: deviceId } : undefined,
         facingMode: deviceId ? undefined : appState.media.facingMode,
-        frameRate: {ideal: 20, max: 24},
+        frameRate: {ideal: 20, max: 30},
         ...nmOrientedCameraConstraints(map[appState.media.resolution] || map["480p"])
       };
     }
@@ -2944,22 +2944,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }
 
       let allCards = [...screenTiles, ...peopleTiles];
-      const presenting = screenTiles.length > 0;
-      if(presenting) allCards = [...peopleTiles, ...screenTiles];
-      if (!presenting && appState.layout.pinnedId) {
+      if (appState.layout.pinnedId) {
         const pinned = allCards.find((c) => c.id === appState.layout.pinnedId);
         if (pinned) {
           allCards = appState.layout.mode === "spotlight"
             ? [pinned]
             : [pinned, ...allCards.filter((c) => c.id !== pinned.id)];
         }
-      } else if (!presenting && appState.layout.mode === "spotlight" && allCards.length > 0) {
+      } else if (appState.layout.mode === "spotlight" && allCards.length > 0) {
         allCards = [allCards.find(c=>c.isScreen)||allCards.find(c=>c.speaking)||allCards[0]];
       }
 
       if (galleryRoom !== currentMeeting) { galleryRoom = currentMeeting; galleryPage = 0; }
       const pageSize = innerWidth <= 640 ? 4 : innerWidth <= 1024 ? (innerWidth > innerHeight ? 8 : 6) : 12;
-      const pages = presenting ? 1 : Math.max(1, Math.ceil(allCards.length / pageSize));
+      const pages = Math.max(1, Math.ceil(allCards.length / pageSize));
       galleryPage = Math.max(0, Math.min(galleryPage, pages - 1));
       let pager = document.getElementById('galleryPager');
       if (!pager) { pager = makeEl('div', 'gallery-pager'); pager.id = 'galleryPager'; grid.after(pager); }
@@ -2974,10 +2972,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           pager.appendChild(b);
         }
       }
-      if(!presenting) allCards = allCards.slice(galleryPage * pageSize, (galleryPage + 1) * pageSize);
+      allCards = allCards.slice(galleryPage * pageSize, (galleryPage + 1) * pageSize);
       grid.className = "participants-grid";
-      if(presenting) {grid.classList.add("nm-presenting");grid.style.setProperty("--nm-cols",Math.max(1,Math.min(8,peopleTiles.length)));}
-      else if (appState.layout.mode === "spotlight") grid.classList.add("spotlight");
+      if (appState.layout.mode === "spotlight") grid.classList.add("spotlight");
       else if (appState.layout.mode === "sidebar") grid.classList.add("sidebar-mode");
       else if (allCards.length === 1) grid.classList.add("single");
       else if (allCards.length === 2) grid.classList.add("two-up");
@@ -3192,15 +3189,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           // Stable capture sources independent of gallery re-rendering or pagination.
           const sources = [];
           if(isScreenSharing && screenStream) sources.push({id:'screen-local',stream:screenStream,name:'Apresentação',screen:true});
-          sources.push({id:'local-user',stream:isCamOn?(processedCameraStream||cameraStream):null,name:appState.profile.name});
-          remoteParticipantMap.forEach((p,id)=>{if(!nmSameRoom(id))return;if(p.screenStream)sources.push({id:'screen-'+id,stream:p.screenStream,name:'Apresentação de '+p.name,screen:true});sources.push({id,stream:p.camOff?null:remoteStreamMap.get(id),name:p.name});});
-          sources.sort((a,b)=>Number(!!b.screen)-Number(!!a.screen));
+          if(isCamOn && (processedCameraStream||cameraStream)) sources.push({id:'local-user',stream:processedCameraStream||cameraStream,name:appState.profile.name});
+          remoteParticipantMap.forEach((p,id)=>{if(!nmSameRoom(id))return;if(p.screenStream)sources.push({id:'screen-'+id,stream:p.screenStream,name:'Apresentação de '+p.name,screen:true});if(!p.camOff&&remoteStreamMap.get(id))sources.push({id,stream:remoteStreamMap.get(id),name:p.name});});
           const active=new Set(sources.map(p=>p.id));
           for(const [id,v] of nmRecordingVideos)if(!active.has(id)){v.pause();v.srcObject=null;nmRecordingVideos.delete(id);}
           for(const p of sources){let v=nmRecordingVideos.get(p.id);if(!v){v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;nmRecordingVideos.set(p.id,v);}if(v.srcObject!==p.stream){v.srcObject=p.stream;v.play().catch(()=>{});} }
-          const captureNodes=sources.length?sources.map(p=>({querySelector:q=>q==='video'?nmRecordingVideos.get(p.id):{textContent:p.name}})):videoNodes;
+          const captureNodes=sources.length?sources.slice(0,12).map(p=>({querySelector:q=>q==='video'?nmRecordingVideos.get(p.id):{textContent:p.name}})):videoNodes;
           const count = Math.max(1, captureNodes.length);
-          const shareCount=sources.filter(p=>p.screen).length;
           const cols = count === 1 ? 1 : count <= 4 ? 2 : 3;
           const rows = Math.ceil(count / cols);
           const pad = 14;
@@ -3212,32 +3207,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           captureNodes.forEach((tile, idx) => {
             const c = idx % cols;
             const r = Math.floor(idx / cols);
-            let x = pad + c * (cellW + pad);
-            let y = topMargin + pad + r * (cellH + pad);
-            let cw=cellW,ch=cellH;
-            if(shareCount){const n=Math.max(1,captureNodes.length-shareCount);if(idx<shareCount){cw=(W-pad*(shareCount+1))/shareCount;ch=H-topMargin-bottomMargin-145;x=pad+idx*(cw+pad);y=topMargin+130;}else{cw=(W-pad*(n+1))/n;ch=110;x=pad+(idx-shareCount)*(cw+pad);y=topMargin;}}
+            const x = pad + c * (cellW + pad);
+            const y = topMargin + pad + r * (cellH + pad);
 
             compCtx.fillStyle = "#191919";
-            compCtx.fillRect(x, y, cw, ch);
+            compCtx.fillRect(x, y, cellW, cellH);
 
             const vid = tile.querySelector("video");
             if (vid && vid.readyState >= 2) {
-              const scale = Math.min(cw / (vid.videoWidth || 1), ch / (vid.videoHeight || 1));
+              const scale = Math.min(cellW / (vid.videoWidth || 1), cellH / (vid.videoHeight || 1));
               const vw = vid.videoWidth * scale, vh = vid.videoHeight * scale;
-              if(vw && vh) compCtx.drawImage(vid, x+(cw-vw)/2, y+(ch-vh)/2, vw, vh);
+              if(vw && vh) compCtx.drawImage(vid, x+(cellW-vw)/2, y+(cellH-vh)/2, vw, vh);
             } else {
               compCtx.fillStyle = "#8B00FF";
               compCtx.beginPath();
-              compCtx.arc(x + cw / 2, y + ch / 2, 34, 0, Math.PI * 2);
+              compCtx.arc(x + cellW / 2, y + cellH / 2, 34, 0, Math.PI * 2);
               compCtx.fill();
             }
 
             const labelText = tile.querySelector(".tile-label")?.textContent || "Participante";
             compCtx.fillStyle = "rgba(0,0,0,0.75)";
-            compCtx.fillRect(x + 8, y + ch - 30, Math.min(cw - 16, 260), 22);
+            compCtx.fillRect(x + 8, y + cellH - 30, Math.min(cellW - 16, 260), 22);
             compCtx.fillStyle = "#FFFFFF";
             compCtx.font = "600 13px Inter, sans-serif";
-            compCtx.fillText(labelText, x + 14, y + ch - 14);
+            compCtx.fillText(labelText, x + 14, y + cellH - 14);
           });
 
           // Cabeçalho discreto com logomarca NetoMeet, título e horário real
@@ -3254,7 +3247,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
           // Legendas autorizadas na gravação
           const capEl = document.getElementById("captionsOverlayEl");
-          if (capEl && !capEl.classList.contains("hidden") && capEl.textContent) {
+          if (isCaptionsOn && capEl && !capEl.classList.contains("hidden") && capEl.textContent) {
             compCtx.fillStyle = "rgba(0,0,0,0.82)";
             compCtx.fillRect(80, H - 46, W - 160, 34);
             compCtx.fillStyle = "#FFFFFF";
@@ -3725,24 +3718,62 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       renderParticipantsView();
     }
 
-    let nmCaptionTimer;
-    function nmAnyShare(){return !!isScreenSharing||[...remoteParticipantMap.entries()].some(([id,p])=>nmSameRoom(id)&&p.screenStream);}
-    function nmShowCaption(name,text){if(!currentMeeting||!peerNode||typeof text!=='string'||!text.trim())return;const el=document.getElementById('captionsOverlayEl');el.textContent=String(name).slice(0,100)+': '+text.slice(0,500);el.classList.remove('hidden');clearTimeout(nmCaptionTimer);nmCaptionTimer=setTimeout(()=>{el.textContent='';el.classList.add('hidden');},6500);}
-    async function toggleRoomCaptions(){
-      if(isCaptionsOn){stopRoomCaptions();return;}
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!SR)return openInfoModal('Legendas','Reconhecimento de voz indisponível neste navegador.');
-      const rec=new SR();
-      if(!('processLocally' in rec)||typeof SR.available!=='function')return openInfoModal('Legendas','Este navegador não oferece reconhecimento local de voz. Nenhum áudio será enviado a um serviço externo.');
-      try{let status=await SR.available({langs:['pt-BR'],processLocally:true});if(status==='downloadable'){if(!await SR.install({langs:['pt-BR']}))throw Error('Pacote de português indisponível.');}else if(status!=='available')throw Error('Pacote de português indisponível.');
-      if(!peerNode)return;rec.processLocally=true;rec.lang='pt-BR';rec.continuous=true;rec.interimResults=false;
-      rec.onresult=e=>{if(!isCaptionsOn||!isMicOn)return;for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const text=e.results[i][0].transcript.trim().slice(0,500);if(text){nmShowCaption(appState.profile.name+' '+appState.profile.lastName,text);broadcastDataChannel({type:'nm_caption',text});}}};
-      rec.onend=()=>{if(isCaptionsOn&&speechRecognizer===rec&&peerNode){setTimeout(()=>{if(isCaptionsOn&&speechRecognizer===rec)try{rec.start()}catch{}},400);}};
-      rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){stopRoomCaptions();openInfoModal('Legendas','Reconhecimento interrompido: '+e.error);}};
-      speechRecognizer=rec;isCaptionsOn=true;rec.start();document.getElementById('roomCcBtn').classList.add('is-active');
-      }catch(e){stopRoomCaptions();openInfoModal('Legendas',e.message);}
+    function toggleRoomCaptions() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const overlay = document.getElementById("captionsOverlayEl");
+      const btn = document.getElementById("roomCcBtn");
+      if (!isCaptionsOn) {
+        if (!SR) {
+          openInfoModal("Legendas locais", "SpeechRecognition não suportado neste navegador.");
+          return;
+        }
+        try {
+          speechRecognizer = new SR();
+          speechRecognizer.lang = appState.media.captionLang || "pt-BR";
+          speechRecognizer.continuous = true;
+          speechRecognizer.interimResults = true;
+          speechRecognizer.onresult = (ev) => {
+            let txt = "";
+            let isFinal = false;
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+              txt += ev.results[i][0].transcript;
+              if (ev.results[i].isFinal) isFinal = true;
+            }
+            const speaker = `${appState.profile.name} ${appState.profile.lastName}`.trim();
+            overlay.textContent = `${speaker}: ${txt}`;
+            overlay.style.fontSize = `${appState.media.captionFontSize}px`;
+            overlay.style.color = appState.media.captionColor;
+            overlay.style.background = `rgba(0, 0, 0, ${appState.media.captionBgOpacity})`;
+            overlay.classList.remove("hidden");
+
+            if (isFinal && txt.trim()) {
+              roomTranscriptEntries.push({
+                sender: speaker,
+                time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+                text: txt.trim()
+              });
+            }
+          };
+          speechRecognizer.start();
+          isCaptionsOn = true;
+          btn.classList.add("is-active");
+        } catch (err) {
+          openInfoModal("Legendas", err.message);
+        }
+      } else {
+        stopRoomCaptions();
+      }
     }
-    function stopRoomCaptions(){isCaptionsOn=false;document.getElementById('roomCcBtn')?.classList.remove('is-active');const r=speechRecognizer;speechRecognizer=null;try{r?.abort()}catch{}clearTimeout(nmCaptionTimer);const el=document.getElementById('captionsOverlayEl');el.textContent='';el.classList.add('hidden');}
+
+    function stopRoomCaptions() {
+      isCaptionsOn = false;
+      document.getElementById("roomCcBtn").classList.remove("is-active");
+      document.getElementById("captionsOverlayEl").classList.add("hidden");
+      if (speechRecognizer) {
+        try { speechRecognizer.stop(); } catch {}
+        speechRecognizer = null;
+      }
+    }
 
     function openTranscriptModal() {
       const wrap = makeEl("div");
@@ -5141,7 +5172,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     function peerStatus(t){document.getElementById('roomConnStatusText').textContent=t;const ready=peerNode?.open;updateQualityBadge(ready?'Sala conectada':'Reconectando',ready?'ok':'warn');}
     function meshStatus(){let pending=0;for(const p of mesh.values())if(nmSameRoom(p.id)&&p.rtc?.pc.connectionState!=='connected')pending++;document.getElementById('roomConnStatusText').textContent=pending?'Conectando áudio e vídeo…':'';updateQualityBadge(pending?'Mídia pendente':'Sala conectada',pending?'warn':'ok');}
     function send(p,m){if(p.link.open)try{p.link.send(m);return true;}catch(e){console.warn(e);}return false;}
-    function broadcastDataChannel(o){for(const p of mesh.values())if((!['chat','reaction','hand','nm_caption'].includes(o.type)||nmSameRoom(p.id))&&(!o.targetId||o.targetId==='everyone'||o.targetId===p.id))send(p,{kind:'app',data:o});}
+    function broadcastDataChannel(o){for(const p of mesh.values())if((!['chat','reaction','hand'].includes(o.type)||nmSameRoom(p.id))&&(!o.targetId||o.targetId==='everyone'||o.targetId===p.id))send(p,{kind:'app',data:o});}
     function drop(p){if(mesh.get(p.id)!==p)return;mesh.delete(p.id);nmCloseRtc(p);for(const c of Object.values(p.out||{}))c.call.close();for(const c of Object.values(p.incoming||{}))c.close();p.link.close();remoteParticipantMap.delete(p.id);remoteStreamMap.delete(p.id);remoteAudioEls.get(p.id)?.remove();remoteAudioEls.delete(p.id);remoteAudioEls.get(p.id+":screen")?.remove();remoteAudioEls.delete(p.id+":screen");const a=attendanceLog.find(x=>x.participantId===p.id&&!x.leftAt);if(a)a.leftAt=new Date().toISOString();renderParticipantsView();meshStatus();}
     function closePeerRoom(){peerGeneration++;clearInterval(mediaWatch);mediaWatch=null;for(const p of [...mesh.values()])drop(p);peerNode?.destroy();peerNode=null;mediaPeer?.destroy();mediaPeer=null;window.nmClearDiagnostics?.();}
     function liveTracks(kind){return (kind==='screen'?(isScreenSharing?(screenStream?.getTracks()||[]):[]):[isMicOn?micStream?.getAudioTracks()[0]:null,isCamOn?(processedCameraStream||cameraStream)?.getVideoTracks()[0]:null]).filter(t=>t&&t.readyState==='live');}
@@ -5165,7 +5196,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const stateChanged=()=>{if(p.rtc!==r)return;if((pc.connectionState||pc.iceConnectionState)==='connected'){r.disconnected=0;nmCheckRoute(r);}else if((pc.connectionState||pc.iceConnectionState)==='disconnected')r.disconnected=Date.now();meshStatus();};pc.onconnectionstatechange=stateChanged;pc.oniceconnectionstatechange=stateChanged;
       if(offerer&&!pc.addTransceiver)throw Error('Este navegador não suporta negociação de mídia moderna');if(offerer)r.slots=nmSlots.map(k=>pc.addTransceiver(k,{direction:'sendrecv'}));return r;
     }
-    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&(i===1||i===2)?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,nmAnyShare());}} }
+    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&(i===1||i===2)?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,!!tracks[2]);}} }
     function nmQueue(p,r,fn){r.chain=r.chain.then(async()=>{if(p.rtc===r)await fn();}).catch(e=>console.warn('NetoMeet RTC',e));return r.chain;}
     async function nmAddIce(r,c){const key=JSON.stringify([c.candidate,c.sdpMid,c.sdpMLineIndex]);if(r.seenIce.has(key))return;await r.pc.addIceCandidate(c);r.seenIce.add(key);}async function nmRemote(r,d){await r.pc.setRemoteDescription(d);for(const c of r.pending.splice(0))await nmAddIce(r,c).catch(console.warn);}
 function nmVoiceSdp(d){
@@ -5182,13 +5213,13 @@ function nmVoiceSdp(d){
  }
  return {type:d.type,sdp:sections.join('')};
 }
-    function nmStartRtc(p,relay=false){if(relay&&!nmTurnAllowed()){nmBandIssue('TURN indisponível ou prazo expirado');return;}relay=nmBandMode==='relay'||(nmBandMode==='auto'&&relay);if(relay&&!nmTurnAllowed())return;const mode=(p.rtcAttempt||0)%3; p.rtcAttempt=(p.rtcAttempt||0)+1;const r=nmNewRtc(p,nmId(),true,mode,relay);nmQueue(p,r,async()=>{await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createOffer()));await nmPublishDescription(p,r,'offer');});}
+    function nmStartRtc(p,relay=false){if(relay&&!nmTurnAllowed())return;const mode=(p.rtcAttempt||0)%3; p.rtcAttempt=(p.rtcAttempt||0)+1;const r=nmNewRtc(p,nmId(),true,mode,relay);nmQueue(p,r,async()=>{await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createOffer()));await nmPublishDescription(p,r,'offer');});}
     async function nmDirectSignal(p,m){if(!nmSameRoom(p.id)||typeof m.token!=='string')return;const leader=peerNode.id<p.id;let r=p.rtc;
-      if(m.phase==='offer'&&!leader&&m.description?.type==='offer'){if(r?.token===m.token)return;if(m.relay&&!nmTurnAllowed())return;if(nmBandMode==='direct'&&m.relay||nmBandMode==='relay'&&!m.relay)return;if(m.compat)p.compatSamsung=true;r=nmNewRtc(p,m.token,false,[0,1,2].includes(m.mode)?m.mode:0,m.relay===true);r.pending=(p.earlyIce?.get(m.token)||[]);p.earlyIce?.clear();await nmQueue(p,r,async()=>{await nmRemote(r,m.description);r.slots=r.pc.getTransceivers();for(const t of r.slots)t.direction='sendrecv';await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createAnswer()));await nmPublishDescription(p,r,'answer');});return;}
+      if(m.phase==='offer'&&!leader&&m.description?.type==='offer'){if(r?.token===m.token)return;if(m.relay&&!nmTurnAllowed())return;if(m.compat)p.compatSamsung=true;r=nmNewRtc(p,m.token,false,[0,1,2].includes(m.mode)?m.mode:0,m.relay===true);r.pending=(p.earlyIce?.get(m.token)||[]);p.earlyIce?.clear();await nmQueue(p,r,async()=>{await nmRemote(r,m.description);r.slots=r.pc.getTransceivers();for(const t of r.slots)t.direction='sendrecv';await nmReplace(p,r);nmCodecCompat(r);await r.pc.setLocalDescription(nmVoiceSdp(await r.pc.createAnswer()));await nmPublishDescription(p,r,'answer');});return;}
       if(m.phase==='ice'&&m.candidate&&r?.token!==m.token){if(!leader){p.earlyIce??=new Map();if(p.earlyIce.size>8)p.earlyIce.clear();const list=p.earlyIce.get(m.token)||[];if(list.length<128)list.push(m.candidate);p.earlyIce.set(m.token,list);}return;}
       if(!r||r.token!==m.token)return;await nmQueue(p,r,async()=>{if(m.phase==='answer'&&leader&&r.pc.signalingState==='have-local-offer')await nmRemote(r,m.description);else if(m.phase==='ice'&&m.candidate){if(r.pc.remoteDescription)await nmAddIce(r,m.candidate);else r.pending.push(m.candidate);}});
     }
-    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,nmBandMode==='relay'||(nmBandMode==='auto'&&new URLSearchParams(location.search).get('turn')==='1'&&nmTurnAllowed()));r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=nmBandMode!=='direct'&&!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+10000;nmCloseRtc(p);r=null;}else{if(useRelay){nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
+    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,new URLSearchParams(location.search).get('turn')==='1'&&nmTurnAllowed());r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+3000;nmCloseRtc(p);r=null;}else{if(useRelay){nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
     async function syncPeerTracks(){for(const p of mesh.values())syncOne(p);}
     function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,mirrored:!!p.state.mirrored,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
     async function startPeerRoom(){
@@ -5216,7 +5247,7 @@ function nmVoiceSdp(d){
         if(host){owner=id;await root.set({owner:id,policy:{waiting:true,locked:false},createdAt:firebase.database.ServerValue.TIMESTAMP});await root.onDisconnect().remove();}else {const snap=await root.child('owner').once('value');owner=snap.val();if(!owner)throw Error('Anfitrião não encontrado');}
         node.roomCreatedAt=Number((await root.child("createdAt").once("value")).val())||0;hostId=owner;roleOwner=owner;coHosts=new Set();listen(root.child("policy"),"value",s=>{admissionPolicy={waiting:true,locked:false,...s.val()};currentMeeting.waitingRoom=admissionPolicy.waiting;currentMeeting.locked=admissionPolicy.locked;});
         listen(inbox,'child_added',snap=>{const v=snap.val();if(!active()||!v?.from)return;const l=links.get(v.from);if(!l)return;if(seenSignals.has(snap.key))return;seenSignals.add(snap.key);l.deliver(v.message);snap.ref.remove().catch(console.warn);});
-        const admit=async()=>{await nmBandInit(root,id,owner,listen,active);listen(root.child('breakoutState'),'value',snap=>{if(!active())return;const v=snap.val();if(v)nmApplyGroups(v.groups||{},v.names||{},!!v.freeMove);else nmApplyGroups({},{});});listen(root.child('pollLive'),'value',snap=>{const v=snap.val();if(v&&v.creator!==id&&adminAllowed(v.creator)&&!roomPolls.some(x=>x.id===v.id)){roomPolls.unshift(v);nmPollPopup(v);}});await own.onDisconnect().remove();await inbox.onDisconnect().remove();await own.set({name:(appState.profile.name+" "+appState.profile.lastName).trim()||"Participante",compatSamsung:nmSamsung,capabilities:nmCapabilities()});listen(root.child('members'),'value',snap=>{if(!active())return;const members=snap.val()||{},ids=Object.keys(members);for(const p of [...mesh.values()])if(!ids.includes(p.id))drop(p);for(const remote of ids)if(remote!==id&&!mesh.has(remote)){bind(makeLink(remote),id<remote);const p=mesh.get(remote);p.compatSamsung=members[remote]?.compatSamsung===true;p.capabilities=members[remote]?.capabilities||{};p.name=members[remote]?.name||"Participante";upsertRemoteParticipant({identity:remote,name:p.name});applyState(p);}inbox.once('value').then(s=>s.forEach(c=>{const v=c.val(),l=links.get(v?.from);if(l&&!seenSignals.has(c.key)){seenSignals.add(c.key);l.deliver(v.message);c.ref.remove().catch(console.warn);}}));meshStatus();});};
+        const admit=async()=>{listen(root.child('breakoutState'),'value',snap=>{if(!active())return;const v=snap.val();if(v)nmApplyGroups(v.groups||{},v.names||{},!!v.freeMove);else nmApplyGroups({},{});});listen(root.child('pollLive'),'value',snap=>{const v=snap.val();if(v&&v.creator!==id&&adminAllowed(v.creator)&&!roomPolls.some(x=>x.id===v.id)){roomPolls.unshift(v);nmPollPopup(v);}});await own.onDisconnect().remove();await inbox.onDisconnect().remove();await own.set({name:(appState.profile.name+" "+appState.profile.lastName).trim()||"Participante",compatSamsung:nmSamsung,capabilities:nmCapabilities()});listen(root.child('members'),'value',snap=>{if(!active())return;const members=snap.val()||{},ids=Object.keys(members);for(const p of [...mesh.values()])if(!ids.includes(p.id))drop(p);for(const remote of ids)if(remote!==id&&!mesh.has(remote)){bind(makeLink(remote),id<remote);const p=mesh.get(remote);p.compatSamsung=members[remote]?.compatSamsung===true;p.capabilities=members[remote]?.capabilities||{};p.name=members[remote]?.name||"Participante";upsertRemoteParticipant({identity:remote,name:p.name});applyState(p);}inbox.once('value').then(s=>s.forEach(c=>{const v=c.val(),l=links.get(v?.from);if(l&&!seenSignals.has(c.key)){seenSignals.add(c.key);l.deliver(v.message);c.ref.remove().catch(console.warn);}}));meshStatus();});};
         if(host){await admit();
           const panel=document.createElement('aside');panel.id='nmAdmissionPanel';panel.style.cssText='position:fixed;top:75px;right:12px;z-index:9999;width:min(340px,calc(100vw - 24px));max-height:65vh;overflow:auto;background:#19151f;color:white;border:1px solid #9145e8;border-radius:16px;padding:14px;box-shadow:0 8px 30px #0009';document.body.append(panel);stops.push(()=>panel.remove());
           listen(root.child('waiting'),'value',snap=>{if(!active())return;const pending=[];snap.forEach(c=>{if(c.val()?.status==='pending')pending.push(c)});panel.replaceChildren();panel.hidden=!pending.length;if(!pending.length)return;
@@ -5234,7 +5265,7 @@ function nmVoiceSdp(d){
     function bind(link,offerer){if(mesh.has(link.peer))return;const p={id:link.peer,link,out:{},incoming:{},name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();
       link.on('open',()=>{if(!alive())return;send(p,{kind:'hello',name:(appState.profile.name+' '+appState.profile.lastName).trim()});syncOne(p);if(peerNode.id===roleOwner)sendAdminState(p);});
       link.on('data',m=>{queue=queue.then(async()=>{if(!alive()||!m||typeof m!=='object')return;if(m.kind==='reject'){drop(p);peerStatus('Sala cheia');return;}if(m.kind==='roster'&&p.id===hostId&&peerNode.id!==hostId){for(const id of (Array.isArray(m.ids)?m.ids:[]).slice(0,LIMIT-2))if(typeof id==='string'&&id!==peerNode.id&&!mesh.has(id)&&mesh.size<LIMIT-1)bind(peerNode.connect(id,{reliable:true}),false);}
-      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(m.data.type==='nm_caption'){if(nmSameRoom(p.id))nmShowCaption(p.name,m.data.text);return;}if(m.data.type==='nm_bandwidth'){if(p.rtc?.token===m.data.token&&[0,1,2,3].includes(m.data.level)){p.rtc.remoteBandwidth=m.data.level;nmBandwidthPaint();}return;}if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
+      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(m.data.type==='nm_bandwidth'){if(p.rtc?.token===m.data.token&&[0,1,2,3].includes(m.data.level)){p.rtc.remoteBandwidth=m.data.level;nmBandwidthPaint();}return;}if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
     let roleOwner='',coHosts=new Set();
     function adminAllowed(id){return Boolean(id)&&(id===roleOwner||coHosts.has(id));}
     function refreshRoles(){currentMeeting.isHost=peerNode?.id===roleOwner;currentMeeting.isCoHost=coHosts.has(peerNode?.id);for(const id of ['menuHostControlsBtn','drawerHostBtn'])document.getElementById(id)?.classList.toggle('hidden',!adminAllowed(peerNode?.id));document.getElementById('roomLockBadge')?.classList.toggle('hidden',!currentMeeting.locked);renderParticipantsView();}
@@ -5477,7 +5508,7 @@ async function nmLimitSender(sender,slot,relay,level=0,sharing=false){
  if(!sender.track||nmSenderLocks.has(sender))return false;nmSenderLocks.add(sender);
  try{
  const p=sender.getParameters();if(!p.encodings?.length)return false;
- const count=1,screen=slot===2; relay=relay||level>0; level=Math.min(level,2);
+ const count=Math.max(1,mesh.size),screen=slot===2; relay=relay||level>0; level=Math.min(level,2);
  for(const e of p.encodings){
  if(sender.track.kind==='video'){
  const settings=sender.track.getSettings?.()||{};
@@ -5500,7 +5531,7 @@ async function nmCheckRoute(r){
  if(!pair)stats.forEach(x=>{if(x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded')pair=x;});
  if(!pair)return;
  const relay=[stats.get(pair.localCandidateId),stats.get(pair.remoteCandidateId)].some(x=>x?.candidateType==='relay');
- r.actualRelay=relay; const sharing=nmAnyShare(), now=Date.now();
+ const sharing=!!r.slots[2]?.sender.track, now=Date.now();
  let limited=false,loss=0,stalled=false;
  const camera=r.slots[1]?.sender.track;
  stats.forEach(x=>{
@@ -5513,7 +5544,7 @@ async function nmCheckRoute(r){
  const bw=pair.availableOutgoingBitrate;
  r.level??=0;
  const demand=r.level===3?90000:r.level===2?(sharing?150000:80000):r.level===1?(sharing?220000:130000):(sharing?300000:240000);
- const bad=loss>.04||stalled||(limited&&Number.isFinite(bw)&&bw<demand*0.65);
+ const bad=limited||stalled||loss>.04||(Number.isFinite(bw)&&bw<demand);
  const oldLevel=r.level;
  if(bad){r.goodSince=0;r.badSince??=now;
  if(now-r.badSince>=(r.level===2?12000:4000)){r.level=Math.min(3,r.level+1);r.badSince=now;}}
@@ -5571,36 +5602,27 @@ renderSettingsTabBody=function(tab){nmOriginalSettings(tab);if(tab!=='diagnostic
 </style><script>
 function nmBandwidthPaint(){
  const grid=document.getElementById('participantsGridEl');if(!grid)return;
- document.getElementById('nmBandwidthBanner')?.remove();
+ const peers=[...mesh.values()].filter(p=>p.rtc&&nmSameRoom(p.id));
+ const local=Math.max(0,...peers.map(p=>p.rtc.announced||0));
+ const max=Math.max(local,...peers.map(p=>p.rtc.remoteBandwidth||0));
+ let banner=document.getElementById('nmBandwidthBanner');
+ if(!banner){banner=document.createElement('div');banner.id='nmBandwidthBanner';banner.setAttribute('role','status');grid.before(banner);}
+ banner.hidden=!max;banner.style.display=max?'':'none';
+ banner.textContent=max===3?'Economia de banda ativada — vídeo pausado na conexão afetada; áudio priorizado.':max===2?'Economia de banda ativada — vídeo reduzido a 144p.':'Banda baixa — qualidade da câmera reduzida para 144p.';
  for(const tile of grid.querySelectorAll('[data-pid]')){
- const id=tile.dataset.pid,screen=tile.classList.contains('screen-tile'),local=id==='local-user'||id==='screen-local';
+ const id=tile.dataset.pid,screen=tile.classList.contains('screen-tile');
  const peer=mesh.get(screen?id.replace(/^screen-/,''):id);
- const level=local?0:peer?.rtc?.remoteBandwidth||0;
- tile.classList.toggle('nm-economy',!screen&&level===2);
- tile.classList.toggle('nm-audio-only',!local&&level===3);
- tile.querySelector('.nm-band-label')?.remove();
+ const level=id==='local-user'||id==='screen-local'?local:peer?.rtc?.remoteBandwidth||0;
+ tile.classList.toggle('nm-economy',!screen&&level>=2);
+ tile.classList.toggle('nm-audio-only',level===3);
+ let label=tile.querySelector('.nm-band-label');
+ if(level&&(!screen||level===3)){
+ if(!label){label=document.createElement('div');label.className='nm-band-label';tile.append(label);}
+ label.textContent=level===3?'Economia de banda ativada • somente áudio':level===2?'Economia de banda ativada • 144p':'Banda baixa • 144p';
+ }else label?.remove();
  }
- if(typeof nmBandPaint==='function')nmBandPaint();
 }
 const nmBandwidthRender=renderParticipantsView;
 renderParticipantsView=function(...args){const result=nmBandwidthRender(...args);nmBandwidthPaint();return result;};
-</script><script>
-let nmBandShownUntil=0;
-let nmBandMode='auto',nmBandRevision='',nmBandRoot=null,nmBandReports={},nmBandLast='',nmBandWriteAt=0,nmBandOwner='',nmBandPending=false;
-const nmBandNames={auto:'Automático',direct:'Banda 1 — direta',relay:'Banda 2 — TURN'};
-async function nmBandInit(root,id,owner,listen,active){
- nmBandShownUntil=Date.now()+5000;nmBandRoot=root;nmBandOwner=owner;nmBandMode='auto';nmBandRevision='';nmBandReports={};nmBandLast='';nmBandWriteAt=0;nmBandPending=false;
- const ref=root.child('bandMode');
- function apply(v){if(!active())return;const mode=v?.mode||'auto';if(!Object.hasOwn(nmBandNames,mode)||v&&v.by!==nmBandOwner)return;const rev=v?.revision||'';if(rev===nmBandRevision&&mode===nmBandMode)return;nmBandShownUntil=Date.now()+5000;nmBandMode=mode;nmBandRevision=rev;nmBandPending=true;nmBandLast='';for(const p of mesh.values()){nmCloseRtc(p);p.nextDirectAt=0;p.rtcAttempt=0;}syncPeerTracks();nmBandPaint();}
- apply((await ref.once('value')).val());listen(ref,'value',x=>apply(x.val()));
- const own=root.child('bandReports/'+id);await own.onDisconnect().remove();listen(root.child('bandReports'),'value',x=>{if(active()){nmBandReports=x.val()||{};nmBandPaint();}});
-}
-function nmBandIssue(msg){nmBandPublish(msg);}
-function nmBandPublish(){if(!peerNode||!nmBandRoot)return;const now=Date.now();const links={};for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;const r=p.rtc;links[p.id]={band:r?(r.actualRelay??r.relay?2:1):0,level:r?.level||0,state:r?.pc.connectionState||'new'};}const msg=JSON.stringify(links);if(msg===nmBandLast&&now-nmBandWriteAt<10000)return;if(now-nmBandWriteAt<1000)return;nmBandLast=msg;nmBandWriteAt=now;nmBandRoot.child('bandReports/'+peerNode.id).set({links,revision:nmBandRevision,at:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{nmBandLast='';});}
-function nmBandPaint(){const btn=document.getElementById('nmBandMenu');if(btn)btn.hidden=!peerNode||peerNode.id!==roleOwner||peerNode.id!==nmBandOwner;const grid=document.getElementById('participantsGridEl');if(!grid)return;let box=document.getElementById('nmGlobalBand');if(!box){box=document.createElement('div');box.id='nmGlobalBand';box.setAttribute('role','status');box.style.cssText='padding:8px;background:#eee5ff;color:#432078;border-radius:8px;font-size:13px';grid.before(box);}box.style.display=peerNode&&Date.now()<nmBandShownUntil?'':'none';box.textContent='Modo da sala: '+nmBandNames[nmBandMode];if(!peerNode)return;
-const now=Date.now()+(peerNode.clockOffset||0);for(const tile of grid.querySelectorAll('[data-pid]')){const raw=tile.dataset.pid,local=raw==='local-user'||raw==='screen-local',id=local?peerNode.id:raw.replace(/^screen-/,'');const peer=mesh.get(id);const report=nmBandReports[id];let links=report?.revision===nmBandRevision&&now-report.at<30000?Object.values(report.links||{}):[];if(!local&&peer?.rtc){const r=peer.rtc;links=[{band:(r.actualRelay??r.relay)?2:1,level:r.remoteBandwidth||0,state:r.pc.connectionState},...links];}const bands=[...new Set(links.filter(x=>x.state==='connected'&&x.band).map(x=>x.band))];const level=Math.max(0,...links.map(x=>x.level||0));const text=(bands.length?bands.map(x=>'Banda '+x).join(' / '):links.length?'Conectando…':'Aguardando')+(level===3?' · Áudio em conexão afetada':level===2?' · Economia de banda':level===1?' · Banda baixa':'');let label=tile.querySelector('.nm-tile-band');if(!label){label=document.createElement('span');label.className='nm-tile-band';tile.append(label);}if(label.textContent!==text)label.textContent=text;}}
-function nmBandTick(){nmBandPublish();nmBandPaint();}
-function nmBandMenu(){if(!peerNode||peerNode.id!==roleOwner||peerNode.id!==nmBandOwner)return;const w=makeEl('div');for(const mode of ['direct','relay','auto']){const b=makeEl('button','btn-secondary',nmBandNames[mode]);b.style.cssText='display:block;margin:8px;width:95%';b.onclick=async()=>{try{if(mode==='relay'&&!nmTurnAllowed())throw Error('TURN indisponível');await nmBandRoot.child('bandMode').set({mode,by:peerNode.id,revision:nmId()});closeAppModal();}catch(e){alert('Não foi possível mudar a banda: '+e.message);}};w.append(b);}openModalNode('Mudar banda da sala',w);}
-(()=>{const b=makeEl('button','menu-item-btn','Mudar banda');b.id='nmBandMenu';b.hidden=true;b.onclick=()=>{hideAllMenus();nmBandMenu();};document.getElementById('moreOptionsDropdown').append(b);setInterval(nmBandTick,1000);})();
 </script></body>
 </html>
