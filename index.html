@@ -883,7 +883,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <span id="activeRoomCodeBadge" class="room-code-tag">---</span>
         <span id="activeRoomModeBadge" class="mode-chip">Modo Local</span>
         <span id="networkQualityBadge" class="status-pill ok" style="cursor:pointer;" title="Monitor de qualidade da conexão" onclick="openNetworkQualityModal()">📶 Aguardando conexão</span>
-        <span id="roomLockBadge" class="status-pill warn hidden">🔒 Reunião bloqueada</span>
+        <select id="nmRouteVisible" aria-label="Mudar banda" title="Mudar banda" onchange="nmSetRoute(this.value)" style="max-width:155px;min-height:34px;border-radius:12px;padding:4px;background:var(--superficie);color:var(--texto);border:1px solid var(--borda)"><option value="auto">Automático</option><option value="direct">Banda 1 — direta</option><option value="relay">Banda 2 — TURN</option></select><span id="roomLockBadge" class="status-pill warn hidden">🔒 Reunião bloqueada</span>
       </div>
 
       <div class="room-top-group">
@@ -2225,7 +2225,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const map = {
         "360p": { width: { ideal: 640 }, height: { ideal: 360 } },
         "480p": { width: { ideal: 854 }, height: { ideal: 480 } },
-        "720p": { width: { ideal: 1280, max: 1280 }, height: { ideal: 720, max: 720 } }
+        "auto": { width: { ideal: 854, max: 854 }, height: { ideal: 480, max: 480 } }
       };
       return {
         deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -2809,7 +2809,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         return;
       }
       try {
-        const s = await navigator.mediaDevices.getDisplayMedia({ video: {frameRate:{ideal:20,max:30}}, audio: true, systemAudio:"include" });
+        const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true, systemAudio:"include" });
         screenStream = s;
         isScreenSharing = true;
         document.getElementById("roomShareBtn").classList.add("is-active");
@@ -4486,7 +4486,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
               <option value="auto" ${appState.media.resolution === "auto" ? "selected" : ""}>Automática</option>
               <option value="360p" ${appState.media.resolution === "360p" ? "selected" : ""}>360p</option>
               <option value="480p" ${appState.media.resolution === "480p" ? "selected" : ""}>480p</option>
-              <option value="720p" ${appState.media.resolution === "720p" ? "selected" : ""}>720p (HD)</option>
             </select>
           </div>
           <label style="display:flex; gap:8px;"><input type="checkbox" ${appState.media.mirror ? "checked" : ""} onchange="nmSetMirror(this.checked)" /> Espelhar vídeo (para mim e participantes)</label>
@@ -5196,7 +5195,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const stateChanged=()=>{if(p.rtc!==r)return;if((pc.connectionState||pc.iceConnectionState)==='connected'){r.disconnected=0;nmCheckRoute(r);}else if((pc.connectionState||pc.iceConnectionState)==='disconnected')r.disconnected=Date.now();meshStatus();};pc.onconnectionstatechange=stateChanged;pc.oniceconnectionstatechange=stateChanged;
       if(offerer&&!pc.addTransceiver)throw Error('Este navegador não suporta negociação de mídia moderna');if(offerer)r.slots=nmSlots.map(k=>pc.addTransceiver(k,{direction:'sendrecv'}));return r;
     }
-    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&(i===1||i===2)?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,!!tracks[2]);}} }
+    async function nmReplace(p,r){if(p.rtc!==r)return;const same=nmSameRoom(p.id),cam=same?liveTracks('camera'):[],screen=same?liveTracks('screen'):[];const tracks=[cam.find(t=>t.kind==='audio'),cam.find(t=>t.kind==='video'),screen.find(t=>t.kind==='video'),screen.find(t=>t.kind==='audio')];for(let i=0;i<r.slots.length;i++){const sender=r.slots[i].sender,t=(r.level===3&&i===1?null:tracks[i])||null;if(sender.track!==t){await sender.replaceTrack(t);await nmLimitSender(sender,i,r.relay===true,r.level||0,!!tracks[2]);}} }
     function nmQueue(p,r,fn){r.chain=r.chain.then(async()=>{if(p.rtc===r)await fn();}).catch(e=>console.warn('NetoMeet RTC',e));return r.chain;}
     async function nmAddIce(r,c){const key=JSON.stringify([c.candidate,c.sdpMid,c.sdpMLineIndex]);if(r.seenIce.has(key))return;await r.pc.addIceCandidate(c);r.seenIce.add(key);}async function nmRemote(r,d){await r.pc.setRemoteDescription(d);for(const c of r.pending.splice(0))await nmAddIce(r,c).catch(console.warn);}
 function nmVoiceSdp(d){
@@ -5219,7 +5218,7 @@ function nmVoiceSdp(d){
       if(m.phase==='ice'&&m.candidate&&r?.token!==m.token){if(!leader){p.earlyIce??=new Map();if(p.earlyIce.size>8)p.earlyIce.clear();const list=p.earlyIce.get(m.token)||[];if(list.length<128)list.push(m.candidate);p.earlyIce.set(m.token,list);}return;}
       if(!r||r.token!==m.token)return;await nmQueue(p,r,async()=>{if(m.phase==='answer'&&leader&&r.pc.signalingState==='have-local-offer')await nmRemote(r,m.description);else if(m.phase==='ice'&&m.candidate){if(r.pc.remoteDescription)await nmAddIce(r,m.candidate);else r.pending.push(m.candidate);}});
     }
-    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,new URLSearchParams(location.search).get('turn')==='1'&&nmTurnAllowed());r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+3000;nmCloseRtc(p);r=null;}else{if(useRelay){nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
+    function syncOne(p){if(mesh.get(p.id)!==p)return;const same=nmSameRoom(p.id),leader=peerNode.id<p.id;if(!same){if(p.rtc)nmCloseRtc(p);}else{let r=p.rtc;if(r?.relay&&!nmTurnAllowed()){nmCloseRtc(p);r=null;p.nextDirectAt=Date.now()+1000;}if(leader){const now=Date.now();const failed=r&&(r.pc.connectionState==='failed'||r.pc.iceConnectionState==='failed'||r.pc.connectionState==='closed'||(r.disconnected&&now-r.disconnected>4000)||(!['connected','disconnected'].includes(r.pc.connectionState)&&now-(r.publishedAt||r.started)>(r.relay?12000:8000)));if(!r&&now>=(p.nextDirectAt||0)){nmStartRtc(p,(nmMode==='relay'||(nmMode==='auto'&&new URLSearchParams(location.search).get('turn')==='1'))&&nmTurnAllowed());r=p.rtc;}else if(failed&&now-r.started>2000){const useRelay=nmMode!=='direct'&&!r.relay&&nmTurnAllowed();if(r.relay){p.nextDirectAt=now+3000;nmCloseRtc(p);r=null;}else{if(useRelay){nmStartRtc(p,true);r=p.rtc;}else{nmCloseRtc(p);r=null;p.nextDirectAt=now+10000;}}}}if(r&&!r.replaceQueued){r.replaceQueued=true;nmQueue(p,r,()=>nmReplace(p,r)).finally(()=>{r.replaceQueued=false;});}}const state={kind:'state',muted:!isMicOn,camOff:!isCamOn,screen:isScreenSharing,handUp:isHandRaised,mirrored:!!appState.media.mirror};const sig=JSON.stringify(state);if(p.lastState!==sig||Date.now()-(p.stateSentAt||0)>12000){if(send(p,state)){p.lastState=sig;p.stateSentAt=Date.now();}}}
     async function syncPeerTracks(){for(const p of mesh.values())syncOne(p);}
     function applyState(p){const r=remoteParticipantMap.get(p.id);if(!r)return;Object.assign(r,{name:p.name,muted:!!p.state.muted,camOff:!!p.state.camOff,handUp:!!p.state.handUp,mirrored:!!p.state.mirrored,screenStream:p.state.screen?p.screen:null});renderParticipantsView();}
     async function startPeerRoom(){
@@ -5265,7 +5264,7 @@ function nmVoiceSdp(d){
     function bind(link,offerer){if(mesh.has(link.peer))return;const p={id:link.peer,link,out:{},incoming:{},name:'Participante',state:{muted:true,camOff:true},screen:null};mesh.set(p.id,p);const alive=()=>mesh.get(p.id)===p;let queue=Promise.resolve();
       link.on('open',()=>{if(!alive())return;send(p,{kind:'hello',name:(appState.profile.name+' '+appState.profile.lastName).trim()});syncOne(p);if(peerNode.id===roleOwner)sendAdminState(p);});
       link.on('data',m=>{queue=queue.then(async()=>{if(!alive()||!m||typeof m!=='object')return;if(m.kind==='reject'){drop(p);peerStatus('Sala cheia');return;}if(m.kind==='roster'&&p.id===hostId&&peerNode.id!==hostId){for(const id of (Array.isArray(m.ids)?m.ids:[]).slice(0,LIMIT-2))if(typeof id==='string'&&id!==peerNode.id&&!mesh.has(id)&&mesh.size<LIMIT-1)bind(peerNode.connect(id,{reliable:true}),false);}
-      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(m.data.type==='nm_bandwidth'){if(p.rtc?.token===m.data.token&&[0,1,2,3].includes(m.data.level)){p.rtc.remoteBandwidth=m.data.level;nmBandwidthPaint();}return;}if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
+      if(m.kind==='direct-sdp'){await nmDirectSignal(p,m);return;}if(m.kind==='hello'){p.name=String(m.name||'Participante').slice(0,100);applyState(p);}if(m.kind==='state'){p.state=m;applyState(p);}if(m.kind==='app'&&m.data){if(m.data.type==='nm_route_request'){if(peerNode.id<p.id&&nmSameRoom(p.id)&&Date.now()-(p.routeChanged||0)>3000){p.routeChanged=Date.now();nmStartRtc(p,m.data.relay===true&&nmTurnAllowed());}return;}if(m.data.type==='nm_bandwidth'){if(p.rtc?.token===m.data.token&&[0,1,2,3].includes(m.data.level)){p.rtc.remoteBandwidth=m.data.level;nmBandwidthPaint();}return;}if(nmBreakMessage(p,m.data)||nmHandlePoll(p,m.data))return;if(handleAdminMessage(p,m.data))return;const d={...m.data};if(['chat','reaction','hand'].includes(d.type)&&!nmSameRoom(p.id))return;if(d.targetId===peerNode.id)d.targetId='local-user';if(d.type==='chat'){if(currentMeeting.chatEnabled===false&&!adminAllowed(p.id))return;d.sender=p.name;}if(d.type==='reaction'&&currentMeeting.reactionsEnabled===false&&!adminAllowed(p.id))return;handleIncomingDataChannelMessage(new TextEncoder().encode(JSON.stringify(d)),{identity:p.id});}}).catch(e=>peerStatus('Erro de conexão: '+e.message));});link.on('close',()=>drop(p));link.on('error',()=>drop(p));}
     let roleOwner='',coHosts=new Set();
     function adminAllowed(id){return Boolean(id)&&(id===roleOwner||coHosts.has(id));}
     function refreshRoles(){currentMeeting.isHost=peerNode?.id===roleOwner;currentMeeting.isCoHost=coHosts.has(peerNode?.id);for(const id of ['menuHostControlsBtn','drawerHostBtn'])document.getElementById(id)?.classList.toggle('hidden',!adminAllowed(peerNode?.id));document.getElementById('roomLockBadge')?.classList.toggle('hidden',!currentMeeting.locked);renderParticipantsView();}
@@ -5280,7 +5279,7 @@ function nmVoiceSdp(d){
 
 async function openQuickMedia(kind){const w=makeEl('div','nm-device-menu');openModalNode(kind==='audio'?'Opções de áudio':'Opções de vídeo',w);try{const devices=await navigator.mediaDevices.enumerateDevices();for(const [type,label,fn] of (kind==='audio'?[['audioinput','Microfone',changeMicrophoneDevice],['audiooutput','Alto-falante',changeSpeakerDevice]]:[['videoinput','Câmera',changeCameraDevice]])){const l=makeEl('label',null,label),sel=document.createElement('select');const list=devices.filter(d=>d.kind===type);for(const [i,d] of list.entries()){const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||label+' '+(i+1);sel.append(o);}if(!list.length){const o=document.createElement('option');o.textContent='Nenhum dispositivo disponível';sel.append(o);sel.disabled=true;}sel.onchange=()=>Promise.resolve(fn(sel.value)).catch(e=>openInfoModal(label,e.message));l.append(sel);w.append(l);}}catch(e){w.append(makeEl('p',null,'Autorize câmera ou microfone para listar dispositivos.'));}if(kind==='video'){const l=makeEl('label');const c=document.createElement('input');c.type='checkbox';c.checked=!!appState.media.mirror;c.onchange=()=>nmSetMirror(c.checked);l.append(c,document.createTextNode(' Espelhar vídeo (para mim e participantes)'));w.append(l);}const b=makeEl('button','btn-secondary','Configurações completas');b.onclick=()=>openSettingsModal(kind);w.append(b);}
 
-    if(!['360p','480p','720p'].includes(appState.media.resolution)) appState.media.resolution='720p';
+    if(!['auto','360p','480p'].includes(appState.media.resolution)) appState.media.resolution='480p';
     appState.media.effectType='none';
     if(!localStorage.getItem('netomeet.adaptiveAudio.v2')) { Object.assign(appState.media,{noiseSuppression:true,echoCancellation:true,autoGainControl:true}); localStorage.setItem('netomeet.adaptiveAudio.v2','1'); persistAppState(); }
     applyVisualSettings();
@@ -5508,16 +5507,16 @@ async function nmLimitSender(sender,slot,relay,level=0,sharing=false){
  if(!sender.track||nmSenderLocks.has(sender))return false;nmSenderLocks.add(sender);
  try{
  const p=sender.getParameters();if(!p.encodings?.length)return false;
- const count=Math.max(1,mesh.size),screen=slot===2; relay=relay||level>0; level=Math.min(level,2);
+ const count=Math.max(1,mesh.size),screen=slot===2; const viaTurn=relay; relay=relay||level>0; level=Math.min(level,2);
  for(const e of p.encodings){
  if(sender.track.kind==='video'){
  const settings=sender.track.getSettings?.()||{};
- const target=screen?(relay||level?240:720):(level|| (relay&&sharing)?144:relay?240:480);
+ const target=screen?[480,360,240][level]:level>=2?144:level===1||relay?240:480;
  const short=Math.min(settings.width||target,settings.height||target);
  e.scaleResolutionDownBy=Math.max(1,short/target);
- e.maxBitrate=Math.floor((relay?(screen?[200000,130000,80000][level]:(sharing?Math.min(85000,[200000,100000,50000][level]):[200000,100000,50000][level])):(screen?900000:500000))/count);
- e.maxFramerate=relay?(screen?[10,7,4][level]:[24,15,8][level]):(screen?12:20);
- p.degradationPreference=screen?'maintain-resolution':'balanced';
+ e.maxBitrate=screen?(viaTurn?450000:550000):Math.floor((relay?(screen?200000:(sharing&&!viaTurn?Math.min(85000,[200000,100000,50000][level]):[200000,100000,50000][level])):(screen?200000:500000))/count);
+ if(screen){delete e.maxFramerate;sender.track.contentHint='motion';}else e.maxFramerate=relay?[24,15,8][level]:20;
+ p.degradationPreference=screen?'maintain-framerate':'balanced';
  }else{e.maxBitrate=slot===3?16000:[24000,16000,12000][level];}
  }
  await sender.setParameters(p);return true;
@@ -5529,22 +5528,21 @@ async function nmCheckRoute(r){
  const stats=await r.pc.getStats();let pair;
  stats.forEach(x=>{if(x.type==='transport'&&x.selectedCandidatePairId)pair=stats.get(x.selectedCandidatePairId);});
  if(!pair)stats.forEach(x=>{if(x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded')pair=x;});
- if(!pair)return;
+ if(!pair||r.pc.connectionState!=='connected'){r.readySince=0;r.badSince=null;return;}
+ const nowReady=Date.now();r.readySince||=nowReady;if(nowReady-r.readySince<8000)return;
  const relay=[stats.get(pair.localCandidateId),stats.get(pair.remoteCandidateId)].some(x=>x?.candidateType==='relay');
  const sharing=!!r.slots[2]?.sender.track, now=Date.now();
- let limited=false,loss=0,stalled=false;
+ let loss=0,jitter=0,limited=false,active=false;const previous=r.netSamples||new Map(),next=new Map();
  const camera=r.slots[1]?.sender.track;
- stats.forEach(x=>{
- if(x.type==='outbound-rtp'&&x.kind==='video'&&x.active!==false&&x.bytesSent>0){
- if(x.qualityLimitationReason==='bandwidth')limited=true;
- if(Number.isFinite(x.framesPerSecond)&&x.framesPerSecond<3)stalled=true;
- }
- if(x.type==='remote-inbound-rtp'&&Number.isFinite(x.fractionLost))loss=Math.max(loss,x.fractionLost);
- });
- const bw=pair.availableOutgoingBitrate;
- r.level??=0;
- const demand=r.level===3?90000:r.level===2?(sharing?150000:80000):r.level===1?(sharing?220000:130000):(sharing?300000:240000);
- const bad=limited||stalled||loss>.04||(Number.isFinite(bw)&&bw<demand);
+ stats.forEach(x=>{const old=previous.get(x.id);next.set(x.id,x);if(!old)return;
+ if(x.type==='outbound-rtp'&&x.kind==='video'&&(camera?.enabled||sharing)&&x.bytesSent>old.bytesSent){active=true;limited ||= x.qualityLimitationReason==='bandwidth';}
+ if(x.type==='remote-inbound-rtp'&&x.reportsReceived!==old.reportsReceived&&Number.isFinite(x.fractionLost))loss=Math.max(loss,x.fractionLost);
+ if(x.type==='inbound-rtp'&&x.packetsReceived>old.packetsReceived){const n=x.packetsReceived-old.packetsReceived,l=Math.max(0,(x.packetsLost||0)-(old.packetsLost||0));loss=Math.max(loss,l/(n+l));jitter=Math.max(jitter,x.jitter||0);}
+ });r.netSamples=next;
+ const bw=pair.availableOutgoingBitrate,rtt=pair.currentRoundTripTime||0;
+ r.level??=0;const demand=sharing?[450000,300000,160000][Math.min(r.level,2)]:(r.level>=2?65000:r.level===1?120000:180000);
+ const bad=loss>.07||jitter>.12||rtt>(relay?1.2:.8)||(active&&limited&&Number.isFinite(bw)&&bw<demand);
+ r.realBad=bad;r.routeRelay=relay;
  const oldLevel=r.level;
  if(bad){r.goodSince=0;r.badSince??=now;
  if(now-r.badSince>=(r.level===2?12000:4000)){r.level=Math.min(3,r.level+1);r.badSince=now;}}
@@ -5555,7 +5553,7 @@ async function nmCheckRoute(r){
  if(peer){await nmQueue(peer,r,()=>nmReplace(peer,r));r.limitKey=null;}
  }
  const peer=[...mesh.values()].find(p=>p.rtc===r);
- const announced=r.level===3?3:r.level|| (relay&&sharing?1:0);
+ const announced=r.level;
  if(peer&&r.announced!==announced){
  if(send(peer,{kind:'app',data:{type:'nm_bandwidth',level:announced,token:r.token}}))r.announced=announced;
  }
@@ -5586,7 +5584,9 @@ async function nmSampleMedia(pc){
   nmRtpSamples.set(pc,{tracks,now});
  }catch(e){}
 }
-function nmMediaHealth(){for(const p of mesh.values())if(p.rtc&&nmSameRoom(p.id)){nmSampleMedia(p.rtc.pc);nmCheckRoute(p.rtc);}}
+function nmMediaHealth(){const peers=[...mesh.values()].filter(p=>p.rtc&&nmSameRoom(p.id));for(const p of peers){nmSampleMedia(p.rtc.pc);nmCheckRoute(p.rtc);}
+ if(nmMode==='auto'&&peers.length&&peers.filter(p=>p.rtc.level>=2&&p.rtc.realBad).length/peers.length>=.3){for(const p of peers)if(!p.rtc.relay&&nmTurnAllowed()&&Date.now()-(p.routeChanged||0)>60000){p.routeChanged=Date.now();if(peerNode.id<p.id)nmStartRtc(p,true);else send(p,{kind:'app',data:{type:'nm_route_request',relay:true}});}}
+}
 function nmResumeMedia(){if(!peerNode)return;for(const a of remoteAudioEls.values())if(!a.muted)nmPlay(a);syncPeerTracks();nmMediaHealth();}
 window.addEventListener('online',nmResumeMedia);
 window.addEventListener('pageshow',nmResumeMedia);
@@ -5595,34 +5595,39 @@ window.addEventListener('offline',()=>{if(peerNode)peerStatus('Sem internet. Agu
 const nmOriginalSettings=renderSettingsTabBody;
 renderSettingsTabBody=function(tab){nmOriginalSettings(tab);if(tab!=='diagnostic')return;const pane=document.getElementById('settingsTabContent');if(!pane)return;const out=document.createElement('pre');out.style.whiteSpace='pre-wrap';const refresh=()=>{const lines=['HTTPS: '+(isSecureContext?'OK':'necessário'),'Câmera/microfone: '+(navigator.mediaDevices?.getUserMedia?'disponível':'indisponível'),'Compartilhar tela: '+(navigator.mediaDevices?.getDisplayMedia?'disponível':'indisponível'),'PeerJS: '+(mediaPeer?.open?'conectado':'não conectado')];for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;lines.push(p.name+': '+['camera','screen'].map(k=>k+' entrada '+(p.incoming[k]?.peerConnection?.iceConnectionState||'—')+' / saída '+(p.out[k]?.call.peerConnection?.iceConnectionState||'—')).join(' | '));}out.textContent=lines.join('\n');};const b=document.createElement('button');b.className='btn-secondary';b.textContent='Atualizar diagnóstico';b.onclick=refresh;pane.append(b,out);refresh();};
 </script><style>
-.video-tile.nm-economy:not(.screen-tile) video{width:auto!important;height:auto!important;max-width:min(100%,256px)!important;max-height:144px!important;object-fit:contain!important}
+
 .video-tile.nm-audio-only video,.video-tile.nm-audio-only .avatar-circle{visibility:hidden!important}
 .nm-band-label{position:absolute;z-index:8;top:42px;left:8px;right:8px;text-align:center;background:#33254d;color:white;border-radius:8px;padding:7px;font-size:12px;pointer-events:none}
-#nmBandwidthBanner{padding:8px;text-align:center;background:#eee5ff;color:#432078;font-size:13px;border-radius:8px;margin:4px}
+#nmBandwidthBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;padding:8px;text-align:center;background:#eee5ff;color:#432078;font-size:13px;border-radius:8px;margin:4px}
 </style><script>
 function nmBandwidthPaint(){
  const grid=document.getElementById('participantsGridEl');if(!grid)return;
+ const screens=[...grid.querySelectorAll('.screen-tile')];grid.classList.toggle('nm-presenting',screens.length>0);grid.style.setProperty('--nm-people',Math.max(1,grid.children.length-screens.length));
  const peers=[...mesh.values()].filter(p=>p.rtc&&nmSameRoom(p.id));
  const local=Math.max(0,...peers.map(p=>p.rtc.announced||0));
  const max=Math.max(local,...peers.map(p=>p.rtc.remoteBandwidth||0));
  let banner=document.getElementById('nmBandwidthBanner');
- if(!banner){banner=document.createElement('div');banner.id='nmBandwidthBanner';banner.setAttribute('role','status');grid.before(banner);}
- banner.hidden=!max;banner.style.display=max?'':'none';
- banner.textContent=max===3?'Economia de banda ativada — vídeo pausado na conexão afetada; áudio priorizado.':max===2?'Economia de banda ativada — vídeo reduzido a 144p.':'Banda baixa — qualidade da câmera reduzida para 144p.';
+ if(!banner){banner=document.createElement('div');banner.id='nmBandwidthBanner';banner.setAttribute('role','status');document.body.append(banner);}
+ const routes=peers.filter(p=>p.rtc.routeRelay).length;banner.hidden=!max&&!routes;banner.style.display=(max||routes)?'':'none';
+ banner.textContent=!max?'Banda 2 (TURN) em '+routes+' conexão(ões)':max===3?'Economia de banda ativada — vídeo pausado na conexão afetada; áudio priorizado.':max===2?'Economia de banda ativada — vídeo reduzido a 144p.':'Banda baixa — qualidade da câmera reduzida para 240p.';
  for(const tile of grid.querySelectorAll('[data-pid]')){
  const id=tile.dataset.pid,screen=tile.classList.contains('screen-tile');
  const peer=mesh.get(screen?id.replace(/^screen-/,''):id);
  const level=id==='local-user'||id==='screen-local'?local:peer?.rtc?.remoteBandwidth||0;
  tile.classList.toggle('nm-economy',!screen&&level>=2);
- tile.classList.toggle('nm-audio-only',level===3);
+ tile.classList.toggle('nm-audio-only',!screen&&level===3);
  let label=tile.querySelector('.nm-band-label');
- if(level&&(!screen||level===3)){
+ if(level&&!screen){
  if(!label){label=document.createElement('div');label.className='nm-band-label';tile.append(label);}
- label.textContent=level===3?'Economia de banda ativada • somente áudio':level===2?'Economia de banda ativada • 144p':'Banda baixa • 144p';
+ label.textContent=level===3?'Economia de banda ativada • somente áudio':level===2?'Economia de banda ativada • 144p':'Banda baixa • 240p';
  }else label?.remove();
  }
 }
+let nmMode='auto';try{nmMode=localStorage.getItem('nm.routeMode')||'auto'}catch(e){}
+document.getElementById('nmRouteVisible').value=nmMode;
+function nmSetRoute(mode){if(mode==='relay'&&!nmTurnAllowed()){alert('TURN indisponível nesta reunião.');document.getElementById('nmRouteVisible').value=nmMode;return;}nmMode=mode;document.getElementById('nmRouteVisible').value=mode;try{localStorage.setItem('nm.routeMode',mode)}catch(e){}for(const p of mesh.values()){if(!nmSameRoom(p.id))continue;const relay=mode==='relay'&&nmTurnAllowed();if(peerNode.id<p.id)nmStartRtc(p,relay);else send(p,{kind:'app',data:{type:'nm_route_request',relay}});}}
+const nmRouteSettings=renderSettingsTabBody;renderSettingsTabBody=function(tab){nmRouteSettings(tab);if(!['video','diagnostic'].includes(tab))return;const pane=document.getElementById('settingsTabContent');if(!pane)return;const label=document.createElement('label');label.textContent='Modo de conexão';const sel=document.createElement('select');for(const [v,t] of [['auto','Automático'],['direct','Banda 1 — direta'],['relay','Banda 2 — TURN']]){const o=new Option(t,v);sel.add(o);}sel.value=nmMode;sel.onchange=()=>nmSetRoute(sel.value);pane.append(label,sel);};
 const nmBandwidthRender=renderParticipantsView;
 renderParticipantsView=function(...args){const result=nmBandwidthRender(...args);nmBandwidthPaint();return result;};
-</script></body>
+</script><style>#participantsGridEl.nm-presenting{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr)!important;grid-template-rows:repeat(var(--nm-people),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)!important;gap:8px}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1;grid-row:1 / -1;align-self:stretch}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:2;min-height:0}#participantsGridEl.nm-presenting .screen-tile video{object-fit:contain!important} .video-tile.nm-economy:not(.screen-tile) video{object-fit:contain!important;max-width:75%;max-height:75%;margin:auto}@media(max-width:640px) and (orientation:portrait){#participantsGridEl.nm-presenting{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,2fr)!important}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1/-1;grid-row:1}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:auto}}</style></body>
 </html>
