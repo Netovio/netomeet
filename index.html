@@ -468,7 +468,7 @@ setInterval(async()=>{for(const [id,pc] of pcs){if(pc.signalingState==='closed')
 window.nmClearDiagnostics=()=>{logs.length=0;pcs.clear();};
 window.nmDiagnostics=()=>JSON.stringify(logs,null,2);
 function add(){const b=document.createElement('button');b.textContent='Diagnóstico';b.style.cssText='position:fixed;right:8px;top:65px;z-index:99999;background:#6416b8;color:white;border:0;border-radius:8px;padding:8px;font:12px sans-serif';b.onclick=()=>{const u=URL.createObjectURL(new Blob([window.nmDiagnostics()],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download='NetoMeet-diagnostico.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);};document.body.append(b);}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
+// Diagnóstico disponível no menu Mais.
 })();
 </script>
 <style> #callRoomScreen video {image-rendering:auto;} </style>
@@ -3270,12 +3270,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
         // Escolhe formato real suportado sem renomear extensão falsa
         const candidates = [
-          { mime: "video/webm;codecs=vp8,opus", ext: "webm" },
           { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4" },
-          { mime: "video/webm;codecs=vp9,opus", ext: "webm" },
-          { mime: "video/webm", ext: "webm" }
+          { mime: "video/mp4", ext: "mp4" }
         ];
-        const chosen = candidates.find((c) => (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(c.mime))) || { mime: "", ext: "webm" };
+        const chosen = candidates.find((c) => (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(c.mime))) ;
+        if(!chosen) throw new Error("Este navegador não suporta gravação MP4 nativa. Use um navegador compatível.");
 
         compChunks = [];
         const checkpointId=crypto.randomUUID(), checkpointOwner=currentAuthUser?.uid;
@@ -3779,7 +3778,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const wrap = makeEl("div");
       const lines = roomTranscriptEntries.map((t) => `[${t.time}] ${t.sender}: ${t.text}`).join("\n");
       wrap.innerHTML = `
-        <textarea id="transcriptViewArea" rows="10" readonly style="width:100%; border-radius:10px; padding:10px; background:var(--superficie); color:var(--texto); border:1px solid var(--borda);">${escapeAttr(lines || "Nenhuma fala transcrita nesta sessão. Ative as legendas (CC) para capturar falas.")}</textarea>
+        <textarea id="transcriptViewArea" rows="10" readonly style="width:100%; border-radius:10px; padding:10px; background:var(--superficie); color:var(--texto); border:1px solid var(--borda);">${escapeAttr(lines || "Nenhuma fala transcrita nesta sessão. Ative a transcrição no menu Mais.")}</textarea>
       `;
       const footer = document.getElementById("appModalFooter");
       footer.innerHTML = "";
@@ -5511,12 +5510,12 @@ async function nmLimitSender(sender,slot,relay,level=0,sharing=false){
  for(const e of p.encodings){
  if(sender.track.kind==='video'){
  const settings=sender.track.getSettings?.()||{};
- const target=screen?[480,360,240][level]:level>=2?144:level===1||relay?240:480;
+ const target=screen?480:level>=2?144:level===1||relay?240:480;
  const short=Math.min(settings.width||target,settings.height||target);
  e.scaleResolutionDownBy=Math.max(1,short/target); e.priority='medium'; e.networkPriority='medium';
  delete e.maxBitrate; delete e.maxFramerate;
- if(screen)sender.track.contentHint='motion';
- p.degradationPreference=screen?'maintain-framerate':'balanced';
+ if(screen){sender.track.contentHint='detail';e.maxFramerate=level?5:10;e.maxBitrate=viaTurn?550000:700000;}
+ p.degradationPreference=screen?'maintain-resolution':'balanced';
  }else{delete e.maxBitrate;delete e.maxFramerate; e.priority='high';e.networkPriority='high';}
  }
  await sender.setParameters(p);return true;
@@ -5541,11 +5540,11 @@ async function nmCheckRoute(r){
  });r.netSamples=next;
  const bw=pair.availableOutgoingBitrate,rtt=pair.currentRoundTripTime||0;
  r.level??=0;const demand=sharing?(relay?[350000,250000,160000]:[450000,300000,160000])[Math.min(r.level,2)]:(r.level>=2?65000:r.level===1?120000:180000);
- const bad=loss>.07||jitter>.12||rtt>(relay?1.2:.8)||(active&&limited&&Number.isFinite(bw)&&bw<demand);
+ const bad=(loss>.10||jitter>.15)&&(rtt>.35||loss>.18)||rtt>1.5||(active&&limited&&Number.isFinite(bw)&&bw<demand&&rtt>.35);
  r.realBad=bad;r.routeRelay=relay;
  const oldLevel=r.level;
  if(bad){r.goodSince=0;r.badSince??=now;
- if(now-r.badSince>=(r.level===2?12000:relay?8000:4000)){r.level=Math.min(3,r.level+1);r.badSince=now;}}
+ if(now-r.badSince>=(r.level===2?16000:12000)){r.level=Math.min(3,r.level+1);r.badSince=now;}}
  else{r.badSince=null;r.goodSince||=now;
  if(now-r.goodSince>=20000){r.level=Math.max(0,r.level-1);r.goodSince=now;}}
  if(oldLevel!==r.level){
@@ -5630,5 +5629,21 @@ async function nmSetRoute(mode){if(!peerNode||peerNode.id!==hostId){nmApplyRoomR
 const nmRouteSettings=renderSettingsTabBody;renderSettingsTabBody=function(tab){nmRouteSettings(tab);if(!['video','diagnostic'].includes(tab))return;const pane=document.getElementById('settingsTabContent');if(!pane)return;const label=document.createElement('label');label.textContent='Modo de conexão';const sel=document.createElement('select');for(const [v,t] of [['auto','Automático'],['direct','Banda 1 — direta'],['relay','Banda 2 — TURN']]){const o=new Option(t,v);sel.add(o);}sel.value=nmMode;sel.disabled=!!peerNode&&peerNode.id!==hostId;sel.onchange=()=>nmSetRoute(sel.value);pane.append(label,sel);};
 const nmBandwidthRender=renderParticipantsView;
 renderParticipantsView=function(...args){const result=nmBandwidthRender(...args);nmBandwidthPaint();return result;};
-</script><style>#participantsGridEl.nm-presenting{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr)!important;grid-template-rows:repeat(var(--nm-people),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)!important;gap:8px}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1;grid-row:1 / -1;align-self:stretch}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:2;min-height:0}#participantsGridEl.nm-presenting .screen-tile video{object-fit:contain!important} .video-tile.nm-economy:not(.screen-tile) video{object-fit:contain!important;max-width:75%;max-height:75%;margin:auto}@media(max-width:640px) and (orientation:portrait){#participantsGridEl.nm-presenting{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,2fr)!important}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1/-1;grid-row:1}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:auto}}</style></body>
+</script><style>#participantsGridEl.nm-presenting{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr)!important;grid-template-rows:repeat(var(--nm-people),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)!important;gap:8px}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1;grid-row:1 / -1;align-self:stretch}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:2;min-height:0}#participantsGridEl.nm-presenting .screen-tile video{object-fit:contain!important} .video-tile.nm-economy:not(.screen-tile) video{object-fit:contain!important;max-width:75%;max-height:75%;margin:auto}@media(max-width:640px) and (orientation:portrait){#participantsGridEl.nm-presenting{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,2fr)!important}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1/-1;grid-row:1}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:auto}}</style><script>
+(()=>{
+const menu=document.getElementById('moreOptionsDropdown');
+function item(label,fn){const b=document.createElement('button');b.className='menu-item-btn';b.textContent=label;b.onclick=()=>{hideAllMenus();fn()};menu.append(b);return b;}
+item('Diagnóstico',()=>downloadBlob(new Blob([window.nmDiagnostics()],{type:'text/plain'}),'NetoMeet-diagnostico.txt'));
+let sr=null, enabled=false;
+function stopTranscript(){enabled=false;try{sr?.stop()}catch{}sr=null;}
+item('Iniciar / parar transcrição local',()=>{if(enabled){stopTranscript();return;}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return openInfoModal('Transcrição','Reconhecimento de voz indisponível neste navegador.');if(!confirm('Autoriza a transcrição do seu microfone pelo serviço de reconhecimento do navegador? Avise os participantes.'))return;sr=new SR();sr.lang=appState.media.captionLang||'pt-BR';sr.continuous=true;sr.interimResults=false;enabled=true;sr.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)roomTranscriptEntries.push({sender:appState.profile.name,time:new Date().toLocaleTimeString('pt-BR'),text:e.results[i][0].transcript});};sr.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error))stopTranscript()};sr.onend=()=>{if(enabled&&sr&&currentMeeting?.code)try{sr.start()}catch{}};try{sr.start()}catch{stopTranscript()}});
+let pip=null,timer=null;
+async function floating(){if(pip&&!pip.closed){pip.focus();return;}if(!window.documentPictureInPicture)return openInfoModal('Janela flutuante','Use Chrome ou Edge compatível com Document Picture-in-Picture.');try{pip=await documentPictureInPicture.requestWindow({width:440,height:340});const d=pip.document;d.body.style.cssText='margin:0;background:#171717;color:white;font:13px sans-serif';const back=d.createElement('button');back.textContent='Voltar à reunião';back.onclick=()=>{window.focus();pip.close()};d.body.append(back);const grid=d.createElement('div');grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px';d.body.append(grid);function draw(){const tiles=[...document.querySelectorAll('#participantsGridEl .video-tile')];tiles.sort((a,b)=>Number(b.classList.contains('screen-tile'))-Number(a.classList.contains('screen-tile')));const chosen=tiles.slice(0,5);const key=chosen.map(t=>t.dataset.pid+':'+(t.querySelector('video')?.srcObject?.id||'')).join('|');if(grid.dataset.key===key)return;grid.dataset.key=key;grid.replaceChildren();for(const t of chosen){const box=d.createElement('div');const v=t.querySelector('video');if(v?.srcObject){const clone=d.createElement('video');clone.srcObject=v.srcObject;clone.muted=true;clone.autoplay=true;clone.playsInline=true;clone.style.cssText='width:100%;height:100px;object-fit:contain';box.append(clone);}const label=d.createElement('div');label.textContent=t.innerText.slice(0,100);box.append(label);grid.append(box);}}draw();timer=setInterval(draw,1000);pip.addEventListener('pagehide',()=>{clearInterval(timer);pip=null},{once:true});}catch(e){openInfoModal('Janela flutuante',e.message)}}
+item('Janela flutuante (até 5 pessoas)',floating);
+item('Tela cheia',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));
+const oldExit=exitCallRoom;exitCallRoom=async function(...a){stopTranscript();if(pip&&!pip.closed)pip.close();return oldExit(...a)};
+const oldOpen=openMoreOptionsMenu;openMoreOptionsMenu=function(e){if(document.fullscreenElement&&document.fullscreenElement!==document.documentElement){document.exitFullscreen().then(()=>oldOpen(e));}else oldOpen(e)};
+const room=document.getElementById('callRoomScreen');let advised=false;new MutationObserver(()=>{if(!room.classList.contains('hidden')&&!advised&&matchMedia('(max-width:760px)').matches){advised=true;const b=document.createElement('button');b.className='btn-secondary';b.textContent='Recomendado: usar tela cheia';b.onclick=()=>{document.documentElement.requestFullscreen?.().catch(()=>{});b.remove()};room.prepend(b);}}).observe(room,{attributes:true,attributeFilter:['class']});
+})();
+</script></body>
 </html>
