@@ -3489,8 +3489,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const mailBtn = makeEl("button", "btn-secondary", "✉️ Enviar por e-mail");
         mailBtn.onclick = () => openSendRecordingEmailModal(rec);
 
-        const trBtn = makeEl("button", "btn-secondary", "📄 Transcrição");
-        trBtn.onclick = () => openInfoModal(`Transcrição — ${rec.title}`, rec.transcriptText || "Nenhuma transcrição salva nesta gravação.");
+        const trBtn = makeEl("button", "btn-secondary", "Transcrever");
+        trBtn.onclick = () => nmTranscribe(rec.title, async()=>rec.blob);
 
         const delBtn = makeEl("button", "btn-danger", "Excluir");
         delBtn.onclick = async () => {
@@ -3498,8 +3498,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           renderRecordingsSection();
         };
 
-        const gerarTr = makeEl("button", "btn-secondary", "Transcrever"); gerarTr.onclick = () => nmTranscrever(rec.title, async () => rec.blob, gerarTr);
-        actions.append(playBtn, gerarTr, dlBtn, renBtn, mailBtn, trBtn, delBtn);
+        actions.append(playBtn, trBtn, dlBtn, renBtn, mailBtn, delBtn);
         card.append(leftWrap, actions);
         box.appendChild(card);
       });
@@ -5360,7 +5359,30 @@ const policy=makeEl('p',null,'Modo Lite: agendamentos passados, histórico e not
 const drive=makeEl('p',null,'Google Drive: conecte sua conta para enviar gravações temporárias.');drive.style.cssText='padding:10px;color:var(--muted)';document.getElementById('sec-recordings').prepend(drive);
 setInterval(()=>{if(currentAuthUser?.uid){nmClean();persistAppState()}},3600000);
 })();</script>
-<script src="https://accounts.google.com/gsi/client" async></script><script>
+<script>
+async function nmTranscribe(title,load,save){
+ const owner=currentAuthUser?.uid; if(!owner)return;
+ const wrap=makeEl('div'); wrap.className='field';
+ const model=document.createElement('select'); for(const [v,t] of [['base','Rápido — Whisper Base'],['small','Alta precisão — Whisper Small']])model.add(new Option(t,v));
+ const lang=document.createElement('select');for(const [v,t] of [['','Detectar automaticamente'],['portuguese','Português'],['english','Inglês'],['spanish','Espanhol'],['french','Francês'],['german','Alemão'],['italian','Italiano']])lang.add(new Option(t,v));
+ const note=makeEl('p',null,'O áudio é processado no aparelho. O primeiro uso baixa o modelo pela internet. Mantenha esta janela aberta.');
+ const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.style.width='100%';
+ const out=document.createElement('textarea');out.rows=12;out.placeholder='A transcrição aparecerá aqui.';
+ const start=makeEl('button','btn-primary','Iniciar transcrição');const cancel=makeEl('button','btn-secondary','Cancelar');const copy=makeEl('button','btn-secondary','Copiar');const dl=makeEl('button','btn-secondary','Baixar TXT');const cloud=makeEl('button','btn-secondary','Salvar no Drive');cloud.hidden=!save;let worker=null,active=false,finished=false;
+ const check=()=>{if(currentAuthUser?.uid!==owner)throw Error('Conta alterada.');};
+ const name=title.replace(/\.[a-z0-9]{2,5}$/i,'')+' - transcrição.txt';
+ const stop=()=>{active=false;worker?.terminate();worker=null;start.disabled=false;model.disabled=false;lang.disabled=false;};
+ cancel.onclick=()=>{stop();note.textContent='Cancelado. Texto parcial preservado.'};
+ copy.onclick=async()=>{try{check();await navigator.clipboard.writeText(out.value);note.textContent='Texto copiado.'}catch(e){note.textContent=e.message}};
+ dl.onclick=()=>{try{check();downloadBlob(new Blob([out.value],{type:'text/plain;charset=utf-8'}),name)}catch(e){note.textContent=e.message}};
+ cloud.onclick=async()=>{try{check();if(!out.value.trim())throw Error('Nenhum texto para salvar.');cloud.disabled=true;await save(name,out.value);note.textContent='Transcrição salva no Drive.'}catch(e){note.textContent=e.message}finally{cloud.disabled=false}};
+ start.onclick=async()=>{if(active)return;active=true;finished=false;start.disabled=model.disabled=lang.disabled=true;out.value='';progress.value=0;try{check();note.textContent='Carregando áudio…';const blob=await load();if(!active)return;check();const ctx=new AudioContext();let audio;try{audio=await ctx.decodeAudioData(await blob.arrayBuffer())}finally{await ctx.close()}if(!active)return;const offline=new OfflineAudioContext(1,Math.ceil(audio.duration*16000),16000);const src=offline.createBufferSource();src.buffer=audio;src.connect(offline.destination);src.start();const pcm=(await offline.startRendering()).getChannelData(0);if(!active)return;check();
+ const code=`import {pipeline,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.2';env.allowLocalModels=false;self.onmessage=async({data:d})=>{try{const pipe=await pipeline('automatic-speech-recognition','onnx-community/whisper-'+d.model,{device:'wasm',dtype:'q8',progress_callback:p=>self.postMessage({kind:'load',file:p.file,progress:p.progress})});const a=d.pcm;for(let i=0;i<a.length;i+=480000){const part=a.subarray(i,Math.min(i+480000,a.length));let energy=0;for(const v of part)energy+=v*v;if(Math.sqrt(energy/part.length)>0.0005){const r=await pipe(part,{task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:0,...(d.lang?{language:d.lang}:{})});self.postMessage({kind:'text',offset:i/16000,chunks:r.chunks||[{text:r.text,timestamp:[0,part.length/16000]}]});}self.postMessage({kind:'progress',value:Math.min(100,(i+part.length)/a.length*100)});}self.postMessage({kind:'done'});}catch(e){self.postMessage({kind:'error',message:e.message})}};`;
+ const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));worker=new Worker(url,{type:'module'});URL.revokeObjectURL(url);const stamp=n=>new Date(Math.max(0,n)*1000).toISOString().slice(11,19);worker.onmessage=async({data:d})=>{if(!active)return;try{check();if(d.kind==='load')note.textContent='Baixando modelo: '+(d.file||'')+' '+(Number.isFinite(d.progress)?Math.round(d.progress)+'%':'');if(d.kind==='progress'){progress.value=d.value;note.textContent='Transcrevendo: '+Math.round(d.value)+'%'}if(d.kind==='text')for(const c of d.chunks){if(c.text?.trim())out.value+='['+stamp(d.offset+(c.timestamp?.[0]||0))+'] '+c.text.trim()+'\n'}if(d.kind==='error')throw Error(d.message);if(d.kind==='done'){stop();finished=true;note.textContent=out.value.trim()?'Transcrição concluída. Revise o texto.':'Nenhuma fala reconhecida.';if(save&&out.value.trim()){try{await save(name,out.value);note.textContent='Transcrição concluída e salva no Drive.'}catch(e){note.textContent='Texto concluído; falha ao salvar: '+e.message}}}}catch(e){stop();note.textContent=e.message}};worker.onerror=e=>{stop();note.textContent='Falha ao carregar ou executar Whisper: '+e.message};worker.postMessage({pcm,model:model.value,lang:lang.value},[pcm.buffer]);
+ }catch(e){stop();note.textContent='Não foi possível transcrever: '+e.message}};
+ wrap.append(note,model,lang,start,cancel,progress,out,copy,dl,cloud);openModalNode('Transcrever — '+title,wrap);const observer=new MutationObserver(()=>{if(!wrap.isConnected||currentAuthUser?.uid!==owner){stop();observer.disconnect()}});observer.observe(document.body,{childList:true,subtree:true});
+}
+</script><script src="https://accounts.google.com/gsi/client" async></script><script>
 (()=>{
 const clientId='271074366909-km7nomdml1g1fe5dkdof2l8ithqbjkmf.apps.googleusercontent.com';
 let token='',owner='',expires=0,folder='',busy=false;let subfolders={};
@@ -5372,7 +5394,7 @@ function reset(){connect.hidden=false;disconnect.hidden=true;refresh.hidden=true
 async function api(path,options={}){if(!connected())throw Error('Conecte novamente o Google Drive.');const u=uid(),t=token;const r=await fetch('https://www.googleapis.com/'+path,{...options,headers:{...options.headers,Authorization:'Bearer '+t}});if(uid()!==u||token!==t)throw Error('Conta alterada.');if(!r.ok)throw Error('Google Drive: '+r.status);return r.json()}
 async function ensureFolder(name,parent){const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = '"+name+"'"+(parent?` and '${parent}' in parents`:" and 'root' in parents");const a=await api('drive/v3/files?'+new URLSearchParams({q,fields:'files(id,name)'}));return a.files?.[0]?.id||(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',...(parent?{parents:[parent]}:{})})})).id}
 async function getFolder(){if(!folder)folder=await ensureFolder('NetoMeet – Gravações');for(const name of ['Salvamentos automáticos','Fragmentos','Gravações finalizadas'])if(!subfolders[name])subfolders[name]=await ensureFolder(name,folder);return folder}
-async function show(){if(!connected())return reset();connect.hidden=true;disconnect.hidden=false;refresh.hidden=false;try{const a=await api('drive/v3/about?fields=storageQuota');const q=a.storageQuota||{};const fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/1073741824)+' GB';quota.textContent='Armazenamento do Google Drive: '+fmt(Number(q.usage||0))+(q.limit?' de '+fmt(Number(q.limit)):'');quota.hidden=false}catch(e){quota.hidden=true;}list.replaceChildren();await getFolder();for(const f of [folder,...Object.values(subfolders)]){let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime,mimeType)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){if(x.mimeType==='application/vnd.google-apps.folder')continue;const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};const play=makeEl('button','btn-primary','Assistir aqui');play.onclick=async()=>{play.disabled=true;try{const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';const url=URL.createObjectURL(await r.blob());v.src=url;row.append(v);window.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});}catch(e){status.textContent='Não foi possível abrir o vídeo.'}finally{play.disabled=false}};const tr=makeEl('button','btn-secondary','Transcrever');tr.onclick=()=>nmTranscrever(x.name,async()=>{if(!connected())throw Error('Reconecte o Google Drive.');const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('Google Drive: '+r.status);return r.blob()},tr);row.append(play,tr,link,rename);row.dataset.recordingDate=x.createdTime||"";list.append(row)}page=a.nextPageToken||''}while(page);}for(const row of [...list.children].sort((a,b)=>String(b.dataset.recordingDate).localeCompare(String(a.dataset.recordingDate))))list.append(row);status.textContent='Google Drive conectado';}
+async function show(){if(!connected())return reset();connect.hidden=true;disconnect.hidden=false;refresh.hidden=false;try{const a=await api('drive/v3/about?fields=storageQuota');const q=a.storageQuota||{};const fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(n/1073741824)+' GB';quota.textContent='Armazenamento do Google Drive: '+fmt(Number(q.usage||0))+(q.limit?' de '+fmt(Number(q.limit)):'');quota.hidden=false}catch(e){quota.hidden=true;}list.replaceChildren();await getFolder();for(const f of [folder,...Object.values(subfolders)]){let page='';do{const a=await api('drive/v3/files?'+new URLSearchParams({q:`'${f}' in parents and trashed = false`,fields:'nextPageToken,files(id,name,size,webViewLink,createdTime,mimeType)',pageSize:'100',...(page?{pageToken:page}:{})}));for(const x of a.files||[]){if(x.mimeType==='application/vnd.google-apps.folder')continue;const row=makeEl('div','info-card');row.append(makeEl('strong',null,x.name));const link=makeEl('a',null,'Abrir / baixar / compartilhar no Drive');link.href='https://drive.google.com/file/d/'+encodeURIComponent(x.id)+'/view';link.target='_blank';link.rel='noopener noreferrer';const rename=makeEl('button','btn-secondary','Renomear');rename.onclick=async()=>{const n=prompt('Novo nome',x.name);if(n)try{await api('drive/v3/files/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n})});await show()}catch(e){status.textContent=e.message}};const play=makeEl('button','btn-primary','Assistir aqui');play.onclick=async()=>{play.disabled=true;try{const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error();const v=document.createElement('video');v.controls=true;v.playsInline=true;v.style.width='100%';const url=URL.createObjectURL(await r.blob());v.src=url;row.append(v);window.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});}catch(e){status.textContent='Não foi possível abrir o vídeo.'}finally{play.disabled=false}};row.append(play);if(/^(audio|video)\//.test(x.mimeType||'')||/\.(mp4|webm|mp3|wav|m4a|ogg)$/i.test(x.name)){const tr=makeEl('button','btn-secondary','Transcrever');tr.onclick=()=>{const u=uid(),t=token;const guard=()=>{if(uid()!==u||token!==t||!connected())throw Error('Reconecte o Drive e tente novamente.');};nmTranscribe(x.name,async()=>{guard();const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(x.id)+'?alt=media',{headers:{Authorization:'Bearer '+t}});guard();if(!r.ok)throw Error('Não foi possível baixar a gravação: '+r.status);return r.blob()},async(name,text)=>{guard();const parent=await ensureFolder('Transcrições',await getFolder());guard();const form=new FormData();form.append('metadata',new Blob([JSON.stringify({name,parents:[parent],mimeType:'text/plain',appProperties:{sourceRecording:x.id}})],{type:'application/json'}));form.append('file',new Blob([text],{type:'text/plain;charset=utf-8'}));const r=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{Authorization:'Bearer '+t},body:form});guard();if(!r.ok||!(await r.json()).id)throw Error('Falha ao salvar no Drive.');});};row.append(tr)}row.append(link,rename);row.dataset.recordingDate=x.createdTime||"";list.append(row)}page=a.nextPageToken||''}while(page);}for(const row of [...list.children].sort((a,b)=>String(b.dataset.recordingDate).localeCompare(String(a.dataset.recordingDate))))list.append(row);status.textContent='Google Drive conectado';}
 const prefKey=()=> 'nm.drive.preference.'+uid();
 let requesting=false,lastAttempt=0;
 function remembered(){try{return JSON.parse(localStorage.getItem(prefKey())||'null')}catch{return null}}
@@ -5632,33 +5654,5 @@ const nmRouteSettings=renderSettingsTabBody;renderSettingsTabBody=function(tab){
 const nmBandwidthRender=renderParticipantsView;
 renderParticipantsView=function(...args){const result=nmBandwidthRender(...args);nmBandwidthPaint();return result;};
 </script><style>#participantsGridEl.nm-presenting{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1fr)!important;grid-template-rows:repeat(var(--nm-people),minmax(0,1fr))!important;grid-auto-rows:minmax(0,1fr)!important;gap:8px}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1;grid-row:1 / -1;align-self:stretch}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:2;min-height:0}#participantsGridEl.nm-presenting .screen-tile video{object-fit:contain!important} .video-tile.nm-economy:not(.screen-tile) video{object-fit:contain!important;max-width:75%;max-height:75%;margin:auto}@media(max-width:640px) and (orientation:portrait){#participantsGridEl.nm-presenting{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:minmax(0,2fr)!important}#participantsGridEl.nm-presenting .screen-tile:first-child{grid-column:1/-1;grid-row:1}#participantsGridEl.nm-presenting .video-tile:not(.screen-tile){grid-column:auto}}</style></body>
-<script>
-async function nmTranscrever(nome, obterBlob, botao) {
-  if (!confirm('Transcrever esta gravação em português? O modelo de IA será baixado da internet e o áudio será processado neste navegador.')) return;
-  botao.disabled=true; const original=botao.textContent; let ctx;
-  try {
-    botao.textContent='Carregando áudio…'; const blob=await obterBlob();
-    ctx=new AudioContext({sampleRate:16000}); const audio=await ctx.decodeAudioData(await blob.arrayBuffer());
-    const offline=new OfflineAudioContext(1,Math.ceil(audio.duration*16000),16000);
-    const source=offline.createBufferSource(); source.buffer=audio; source.connect(offline.destination); source.start();
-    const pcm=(await offline.startRendering()).getChannelData(0);
-    botao.textContent='Carregando IA…';
-    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
-    env.allowLocalModels=false;
-    const transcriber=await pipeline('automatic-speech-recognition','onnx-community/whisper-tiny',{device:'wasm',dtype:'q8'});
-    try {
-      const partes=[]; for(let i=0;i<pcm.length;i+=16000*30){
-        botao.textContent='Transcrevendo '+Math.floor(i/pcm.length*100)+'%';
-        const result=await transcriber(pcm.slice(i,i+16000*30),{language:'portuguese',task:'transcribe'});
-        partes.push(result.text.trim());
-      }
-      const texto=partes.join(' ').trim();
-      const dlg=document.createElement('dialog'); dlg.style.cssText='width:min(680px,94vw);margin:auto;padding:20px;border:1px solid var(--borda);border-radius:16px;background:var(--fundo);color:var(--texto);z-index:9999';
-      const title=makeEl('h3',null,'Transcrição — '+nome); const area=document.createElement('textarea'); area.value=texto; area.rows=12; area.style.cssText='width:100%;margin:12px 0';
-      const baixar=makeEl('button','btn-primary','Baixar TXT'); baixar.onclick=()=>downloadBlob(new Blob([area.value],{type:'text/plain;charset=utf-8'}),nome+'.txt');
-      const fechar=makeEl('button','btn-secondary','Fechar'); fechar.onclick=()=>dlg.close(); dlg.append(title,area,baixar,fechar); document.body.append(dlg); dlg.addEventListener('close',()=>dlg.remove(),{once:true}); dlg.showModal();
-    } finally {await transcriber.dispose();}
-  } catch(e){alert('Não foi possível transcrever: '+(e.message||e));} finally {if(ctx)await ctx.close().catch(()=>{});botao.disabled=false;botao.textContent=original;}
-}
-</script>
 </html>
+
