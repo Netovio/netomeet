@@ -467,7 +467,7 @@ for(const method of ['setLocalDescription','setRemoteDescription','addIceCandida
 setInterval(async()=>{for(const [id,pc] of pcs){if(pc.signalingState==='closed'){pcs.delete(id);continue;}try{const stats=await pc.getStats(),rtp=[],pairs=[],transports=[];stats.forEach(r=>{if(['inbound-rtp','outbound-rtp'].includes(r.type))rtp.push({type:r.type,kind:r.kind||r.mediaType,bytes:r.bytesReceived??r.bytesSent,packets:r.packetsReceived??r.packetsSent,lost:r.packetsLost,frames:r.framesDecoded??r.framesEncoded});if(r.type==='transport')transports.push({dtls:r.dtlsState,ice:r.iceState,selected:!!r.selectedCandidatePairId});if(r.type==='candidate-pair')pairs.push({state:r.state,nominated:r.nominated,requests:r.requestsSent,responses:r.responsesReceived,local:stats.get(r.localCandidateId)?.candidateType,remote:stats.get(r.remoteCandidateId)?.candidateType,localProtocol:stats.get(r.localCandidateId)?.protocol,remoteProtocol:stats.get(r.remoteCandidateId)?.protocol,requestsReceived:r.requestsReceived,responsesSent:r.responsesSent});});log(id,'stats',{ice:pc.iceConnectionState,rtp,pairs,transports});}catch(e){log(id,'stats-error',{name:e.name});}}},5000);
 window.nmClearDiagnostics=()=>{logs.length=0;pcs.clear();};
 window.nmDiagnostics=()=>JSON.stringify(logs,null,2);
-function add(){const b=document.createElement('button');b.textContent='Diagnóstico';b.style.cssText='position:fixed;right:8px;top:65px;z-index:99999;background:#6416b8;color:white;border:0;border-radius:8px;padding:8px;font:12px sans-serif';b.onclick=()=>{const u=URL.createObjectURL(new Blob([window.nmDiagnostics()],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download='NetoMeet-diagnostico.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);};document.body.append(b);}
+function add(){}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
 })();
 </script>
@@ -769,7 +769,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <button class="menu-item-btn" onclick="applyTheme('light'); hideAllMenus()">☀️ Tema claro</button>
     <button class="menu-item-btn" onclick="applyTheme('dark'); hideAllMenus()">🌙 Tema escuro</button>
     <button class="menu-item-btn" onclick="applyTheme('auto'); hideAllMenus()">🌓 Tema automático</button>
-    <button class="menu-item-btn" onclick="exportPersonalDataLgpd(); hideAllMenus()">📦 Exportar meus dados (LGPD)</button>
+    
     <button class="menu-item-btn" style="color:var(--perigo);" onclick="signOutUserAccount(); hideAllMenus()">🚪 Sair da conta</button>
   </div>
 
@@ -3111,7 +3111,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         startCompositionRecording(targetMode);
         return;
       }
-      const body = makeEl("p", null, "Conforme a LGPD e as regras de privacidade da NetoMeet, todos os participantes serão notificados sobre o início da gravação. Deseja confirmar o consentimento e iniciar?");
+      const body = makeEl("p", null, "Conforme as regras de privacidade da NetoMeet, todos os participantes serão notificados sobre o início da gravação. Deseja confirmar o consentimento e iniciar?");
       const footer = document.getElementById("appModalFooter");
       footer.innerHTML = "";
       const cancel = makeEl("button", "btn-secondary", "Cancelar");
@@ -4384,11 +4384,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       wrap.style.display = "flex";
       wrap.style.flexDirection = "column";
       wrap.style.gap = "8px";
-      wrap.appendChild(makeEl("p", null, `Reunião: ${summary.title}`));
-      wrap.appendChild(makeEl("p", null, `Duração: ${summary.duration} • Total de participantes: ${summary.totalPeople}`));
-      wrap.appendChild(makeEl("p", null, `Status da gravação: ${summary.savedRecording ? "Disponível (IndexedDB)" : "Não gravada"}`));
-      wrap.appendChild(makeEl("p", null, `Status da transcrição: ${summary.hasTranscript ? "Disponível" : "Não ativada"}`));
-      wrap.appendChild(makeEl("p", null, "Status do relatório de presença: Disponível"));
+      wrap.className="nm-summary";
+      const en=navigator.language.startsWith('en');
+      const hero=makeEl('div','nm-summary-hero');
+      hero.append(makeEl('span','nm-check','✓'),makeEl('small',null,en?'MEETING COMPLETED':'REUNIÃO FINALIZADA'),makeEl('h2',null,summary.title),makeEl('p',null,en?'Your meeting summary is ready.':'Confira o resumo e os recursos da sua reunião.'));wrap.append(hero);
+      const stats=makeEl('div','nm-summary-grid');
+      for(const [label,value] of [[en?'Duration':'Duração',summary.duration],[en?'Participants':'Participantes',String(summary.totalPeople)],[en?'Recording':'Gravação',summary.savedRecording?(en?'Available':'Disponível'):(en?'Not recorded':'Não gravada')],[en?'Transcript':'Transcrição',summary.hasTranscript?(en?'Available':'Disponível'):(en?'Not enabled':'Não ativada')],[en?'Attendance report':'Relatório de presença',en?'Available':'Disponível']]){const card=makeEl('div','nm-summary-stat');card.append(makeEl('small',null,label),makeEl('strong',null,value));stats.append(card);}wrap.append(stats);
 
       const footer = document.getElementById("appModalFooter");
       footer.innerHTML = "";
@@ -4415,17 +4416,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       homeBtn.onclick = closeAppModal;
 
       footer.append(watchBtn, dlBtn, repBtn, trBtn, schedBtn, homeBtn);
-      openModalNode("Reunião Encerrada", wrap);
+      openModalNode(navigator.language.startsWith("en")?"Meeting ended":"Reunião encerrada", wrap);
     }
 
     /* ==================== CONFIGURAÇÕES PROFISSIONAIS (15 ABAS), DIAGNÓSTICO E PWA ==================== */
     function openSettingsModal(initialTab = "general") {
       const tabs = [
-        ["general", "Geral"], ["profile", "Perfil"], ["meeting", "Reuniões"], ["audio", "Áudio"], ["video", "Vídeo"],
+        ["general", "Minha conta"], ["meeting", "Reuniões"], ["audio", "Áudio"], ["video", "Vídeo"],
         ["appearance", "Aparência"], ["captions", "Legendas"], ["recordings", "Gravações"],
         ["notifications", "Notificações"], ["privacy", "Privacidade"], ["security", "Segurança"],
         ["calendar", "Calendário"], ["integrations", "Integrações"], ["connection", "Conexão"],
-        ["diagnostic", "Diagnóstico"], ["accessibility", "Acessibilidade"]
+        ["accessibility", "Acessibilidade"]
       ];
       const wrap = makeEl("div");
       const nav = makeEl("div");
@@ -4452,7 +4453,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       };
       footer.appendChild(closeBtn);
       openModalNode("Configurações Profissionais — NetoMeet 3.0", wrap);
-      renderSettingsTabBody(["integrations"].includes(initialTab)?"general":initialTab);
+      const active = ["integrations","profile","diagnostic"].includes(initialTab)?"general":initialTab; (nav.querySelector(`[data-setting="${active}"]`) || nav.firstElementChild)?.click();
     }
 
     function renderSettingsTabBody(tab) {
@@ -4536,7 +4537,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       } else if (tab === "privacy" || tab === "security") {
         pane.innerHTML = `
           <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
-            Conformidade LGPD: dados locais são armazenados apenas no seu navegador; nenhuma chave privada é inserida no HTML.
+            Privacidade: dados locais são armazenados apenas no seu navegador; nenhuma chave privada é inserida no HTML.
           </p>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn-secondary" onclick="exportPersonalDataLgpd()">📦 Exportar meus dados (JSON)</button>
@@ -4751,18 +4752,24 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const year = selectedDate.getFullYear();
       const month = selectedDate.getMonth();
       const totalDays = new Date(year, month + 1, 0).getDate();
-      const bar=makeEl("div","nm-monthbar"); const prev=makeEl("button","btn-secondary","‹"), next=makeEl("button","btn-secondary","›"); const move=n=>{selectedDate=new Date(year,month+n,1);weekAnchor=new Date(selectedDate);renderCalendarSection();renderWeekBar()};prev.onclick=()=>move(-1);next.onclick=()=>move(1);bar.append(prev,makeEl("strong",null,new Intl.DateTimeFormat(navigator.language,{month:"long",year:"numeric"}).format(selectedDate)),next);container.append(bar);const grid = makeEl("div", "calendar-month-grid");for(let i=0;i<7;i++)grid.append(makeEl("div","nm-weekday",new Intl.DateTimeFormat(navigator.language,{weekday:"short"}).format(new Date(2026,0,4+i))));for(let i=0;i<new Date(year,month,1).getDay();i++)grid.append(makeEl("div","nm-emptyday"));
+      const bar=makeEl("div","nm-monthbar"); const prev=makeEl("button","btn-secondary","‹"), next=makeEl("button","btn-secondary","›"); const move=n=>{selectedDate=new Date(year,month+n,1);weekAnchor=new Date(selectedDate);renderCalendarSection();renderWeekBar()};prev.onclick=()=>move(-1);next.onclick=()=>move(1);bar.append(prev,makeEl("strong",null,new Intl.DateTimeFormat(navigator.language,{month:"long",year:"numeric"}).format(selectedDate)),next);container.append(bar);const grid = makeEl("div", "calendar-month-grid");for(let i=0;i<7;i++)grid.append(makeEl("div","nm-weekday",new Intl.DateTimeFormat(navigator.language,{weekday:"short"}).format(new Date(2026,0,4+i))));const offset=new Date(year,month,1).getDay();for(let i=0;i<offset;i++){const d=new Date(year,month,1-offset+i);grid.append(makeEl("div","nm-emptyday",String(d.getDate())));}
       for (let day = 1; day <= totalDays; day++) {
         const d = new Date(year, month, day);
         const key = getDateKey(d);
         const count = visibleMeetings.filter((m) => m.date === key).length;
         const cell = makeEl("div", `cal-day-card ${key === getDateKey(selectedDate) ? "selected" : ""}`);
-        cell.onclick = () => { selectedDate = d; renderCalendarSection(); renderWeekBar(); };
+        cell.tabIndex=0;cell.setAttribute("role","button");cell.setAttribute("aria-label",d.toLocaleDateString(navigator.language));cell.onclick = () => { selectedDate = d; renderCalendarSection(); renderWeekBar(); };cell.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();cell.click();}};
         cell.appendChild(makeEl("strong", null, String(day)));
         if(key===getDateKey(new Date()))cell.classList.add("nm-today");visibleMeetings.filter(m=>m.date===key).forEach(m=>cell.append(makeEl("span","nm-event",`${m.startTime||""} ${m.title}`)));
         grid.appendChild(cell);
       }
+      for(let i=1;i<=(7-(offset+totalDays)%7)%7;i++)grid.append(makeEl("div","nm-emptyday",String(i)));
       container.appendChild(grid);
+      const agenda=makeEl('div','nm-calendar-agenda');const en=navigator.language.startsWith('en');
+      const heading=makeEl('div','nm-agenda-heading');heading.append(makeEl('strong',null,selectedDate.toLocaleDateString(navigator.language,{weekday:'long',day:'numeric',month:'long'})));const schedule=makeEl('button','btn-primary',en?'+ Schedule':'+ Agendar');schedule.onclick=()=>openScheduleModal();heading.append(schedule);agenda.append(heading);
+      const items=visibleMeetings.filter(m=>m.date===getDateKey(selectedDate)).sort((a,b)=>(a.startTime||'').localeCompare(b.startTime||''));
+      if(!items.length)agenda.append(makeEl('p',null,en?'No meetings scheduled for this day.':'Nenhuma reunião agendada para este dia.'));
+      for(const m of items){const row=makeEl('div','info-card');row.append(makeEl('strong',null,`${m.startTime||''} — ${m.title}`));const join=makeEl('button','btn-secondary',en?'Join':'Entrar');join.onclick=()=>openLobby(m.code,m.title,m.hasPassword,m.waitingRoom,m.hostToken||'');row.append(join);agenda.append(row);}container.append(agenda);
     }
 
     function renderHistorySection() {
@@ -5666,5 +5673,13 @@ async function nmTranscrever(nome, obterBlob, botao) {
 }
 </script>
 <script>
-(()=>{const old=openLobby;openLobby=function(...a){const r=old(...a);if(!document.getElementById('lobbyScreen').classList.contains('hidden')){if(appState.media.joinCamera&&!isCamOn)toggleLobbyCam();if(appState.media.joinMic&&!isMicOn)toggleLobbyMic()}return r};const lang=navigator.language.toLowerCase();document.documentElement.lang=lang;const dict={'Reuniões':'Meetings','Calendário':'Calendar','Gravações':'Recordings','Histórico':'History','Configurações':'Settings','Geral':'General','Perfil':'Profile','Áudio':'Audio','Vídeo':'Video','Aparência':'Appearance','Legendas':'Captions','Notificações':'Notifications','Privacidade':'Privacy','Segurança':'Security','Conexão':'Connection','Diagnóstico':'Diagnostics','Acessibilidade':'Accessibility','Salvar e fechar':'Save and close','Nome':'First name','Sobrenome':'Last name','Empresa':'Company','Cargo':'Job title','Fuso horário':'Time zone','Hoje':'Today','Diário':'Day','Semanal':'Week','Mensal':'Month','+ Agendar':'+ Schedule','Calendário e Agendamento':'Calendar and scheduling','Central de Gravações':'Recordings center','Conectar Google Drive':'Connect Google Drive','Google Drive desconectado':'Google Drive disconnected','Google Drive conectado':'Google Drive connected','Desconectar':'Disconnect','Atualizar gravações':'Refresh recordings','Assistir aqui':'Watch here','Transcrever':'Transcribe','Renomear':'Rename','Fechar':'Close','Participar':'Join','+ Nova reunião':'+ New meeting','Preferências de reunião':'Meeting preferences','Ligar câmera ao abrir a sala de espera':'Enable camera in lobby','Ligar microfone ao abrir a sala de espera':'Enable microphone in lobby','Ocultar meu próprio vídeo':'Hide self view','Filtrar eventos...':'Filter events...'};if(!lang.startsWith('en'))return;function translate(root){if(root.nodeType===3){const v=root.nodeValue.trim();if(dict[v]&& !root.parentElement?.closest('textarea,script,style,[contenteditable],.nm-event'))root.nodeValue=root.nodeValue.replace(v,dict[v]);return}if(root.nodeType!==1||root.matches('script,style,textarea,[contenteditable],.nm-event'))return;for(const a of ['placeholder','title','aria-label'])if(dict[root.getAttribute(a)])root.setAttribute(a,dict[root.getAttribute(a)]);for(const n of root.childNodes)translate(n)}translate(document.body);new MutationObserver(rs=>{for(const r of rs){if(r.type==='characterData')translate(r.target);else for(const n of r.addedNodes)translate(n)}}).observe(document.body,{subtree:true,childList:true,characterData:true})})();
-</script></html>
+(()=>{const old=openLobby;openLobby=function(...a){const r=old(...a);if(!document.getElementById('lobbyScreen').classList.contains('hidden')){if(appState.media.joinCamera&&!isCamOn)toggleLobbyCam();if(appState.media.joinMic&&!isMicOn)toggleLobbyMic()}return r};const lang=navigator.language.toLowerCase();document.documentElement.lang=lang;const dict={'Reuniões':'Meetings','Calendário':'Calendar','Gravações':'Recordings','Histórico':'History','Configurações':'Settings','Minha conta':'My account','Geral':'General','Perfil':'Profile','Áudio':'Audio','Vídeo':'Video','Aparência':'Appearance','Legendas':'Captions','Notificações':'Notifications','Privacidade':'Privacy','Segurança':'Security','Conexão':'Connection','Diagnóstico':'Diagnostics','Acessibilidade':'Accessibility','Salvar e fechar':'Save and close','Nome':'First name','Sobrenome':'Last name','Empresa':'Company','Cargo':'Job title','Fuso horário':'Time zone','Hoje':'Today','Diário':'Day','Semanal':'Week','Mensal':'Month','+ Agendar':'+ Schedule','Calendário e Agendamento':'Calendar and scheduling','Central de Gravações':'Recordings center','Conectar Google Drive':'Connect Google Drive','Google Drive desconectado':'Google Drive disconnected','Google Drive conectado':'Google Drive connected','Desconectar':'Disconnect','Atualizar gravações':'Refresh recordings','Assistir aqui':'Watch here','Transcrever':'Transcribe','Renomear':'Rename','Fechar':'Close','Participar':'Join','+ Nova reunião':'+ New meeting','Preferências de reunião':'Meeting preferences','Ligar câmera ao abrir a sala de espera':'Enable camera in lobby','Ligar microfone ao abrir a sala de espera':'Enable microphone in lobby','Ocultar meu próprio vídeo':'Hide self view','Filtrar eventos...':'Filter events...'};if(!lang.startsWith('en'))return;function translate(root){if(root.nodeType===3){const v=root.nodeValue.trim();if(dict[v]&& !root.parentElement?.closest('textarea,script,style,[contenteditable],.nm-event'))root.nodeValue=root.nodeValue.replace(v,dict[v]);return}if(root.nodeType!==1||root.matches('script,style,textarea,[contenteditable],.nm-event'))return;for(const a of ['placeholder','title','aria-label'])if(dict[root.getAttribute(a)])root.setAttribute(a,dict[root.getAttribute(a)]);for(const n of root.childNodes)translate(n)}translate(document.body);new MutationObserver(rs=>{for(const r of rs){if(r.type==='characterData')translate(r.target);else for(const n of r.addedNodes)translate(n)}}).observe(document.body,{subtree:true,childList:true,characterData:true})})();
+</script>
+<style id="nm-premium-v4">
+:root{--nm-accent:#8b32ed;--nm-soft:color-mix(in srgb,var(--nm-accent) 10%,transparent);--nm-line:var(--borda,#7774)}
+#appModal .modal-card{width:min(900px,94vw);max-height:90dvh;overflow:hidden;display:flex;flex-direction:column;border-radius:22px;box-shadow:0 24px 90px #0005}#appModalBody{min-height:0;overflow:auto;padding:4px 2px}#appModalFooter{flex-shrink:0;gap:8px;flex-wrap:wrap}#appModal:has(.nm-settings-layout) .modal-card{width:min(1000px,94vw)}#appModal:has(.nm-settings-layout) #appModalBody{overflow:hidden}.nm-settings-layout{height:min(58dvh,560px);min-height:0;grid-template-columns:210px minmax(0,1fr);gap:20px}.nm-settings-nav,#settingsTabContent{overflow-y:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8b32ed66 transparent}.nm-settings-nav{padding:8px 12px 8px 2px}.nm-settings-nav button{flex-shrink:0;min-height:42px;font-size:13px!important;padding:10px 14px!important;border:1px solid transparent!important;background:transparent}.nm-settings-nav button.nm-active{background:var(--nm-soft)!important;color:var(--texto);border-color:#8b32ed66!important;box-shadow:inset 3px 0 #8b32ed}#settingsTabContent{padding:12px 16px 20px 4px}#settingsTabContent .field{margin-bottom:12px}#settingsTabContent input,#settingsTabContent select{border-radius:10px;min-height:40px}.nm-summary-hero{text-align:center;padding:18px 12px 22px;background:var(--nm-soft);border-radius:16px}.nm-summary-hero h2{margin:8px 0;font-size:clamp(20px,3vw,28px)}.nm-summary-hero p{opacity:.75;margin:4px}.nm-summary-hero small{display:block;font-size:11px;letter-spacing:1.5px;font-weight:700}.nm-check{display:grid;place-items:center;margin:0 auto 12px;width:48px;height:48px;border-radius:50%;background:#19875422;color:#25a66a;font-size:26px}.nm-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.nm-summary-stat{padding:16px;border:1px solid var(--nm-line);border-radius:12px;display:grid;gap:8px}.nm-summary-stat small{opacity:.7}.nm-summary-stat strong{font-size:16px;overflow-wrap:anywhere}.nm-monthbar{display:flex;justify-content:space-between;align-items:center;margin:12px 0 8px!important;padding:8px 12px;background:var(--nm-soft);border-radius:12px}.nm-monthbar strong{font-size:19px;text-transform:capitalize}.calendar-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0!important;border:1px solid var(--nm-line);border-radius:14px;overflow:hidden}.nm-weekday{text-align:center;padding:10px 2px!important;font-size:12px;text-transform:uppercase;background:var(--nm-soft)}.cal-day-card,.nm-emptyday{min-height:clamp(52px,9vh,88px)!important;border:0!important;border-top:1px solid var(--nm-line)!important;border-right:1px solid var(--nm-line)!important;border-radius:0!important;padding:7px!important;min-width:0;overflow:hidden}.nm-emptyday{opacity:.4;font-size:13px}.cal-day-card strong{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;font-size:13px}.cal-day-card.nm-today strong{background:#8b32ed;color:white}.cal-day-card.selected{background:var(--nm-soft)!important;box-shadow:inset 0 0 0 2px #8b32ed}.nm-event{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--nm-soft);border-left:3px solid #8b32ed;border-radius:4px;padding:3px 5px;font-size:11px;margin-top:3px}.nm-calendar-agenda{margin-top:16px;padding:16px;border:1px solid var(--nm-line);border-radius:14px}.nm-agenda-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;text-transform:capitalize}.nm-calendar-agenda p{opacity:.7;margin:12px 0 0}button,.info-card,.rail-item,.cal-day-card{transition:transform .18s ease,background-color .18s ease,box-shadow .18s ease,border-color .18s ease!important}@media(hover:hover){button:not(:disabled):hover,.info-card:hover,.rail-item:hover{transform:translateY(-2px);box-shadow:0 5px 15px #0002}.cal-day-card:hover{background:var(--nm-soft)!important}}button:active{transform:scale(.98)!important}@keyframes nmPremiumIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}#appModal:not(.hidden) .modal-card,#lobbyScreen:not(.hidden),#waitingRoomScreen:not(.hidden),#callRoomScreen:not(.hidden),.nm-premium-enter{animation:nmPremiumIn .26s ease-out both}#settingsTabContent>*{animation:nmPremiumIn .18s ease-out both}@media(max-width:650px){.nm-settings-layout{grid-template-columns:112px minmax(0,1fr)!important;gap:8px;height:58dvh}.nm-settings-nav{flex-direction:column!important;padding-right:5px}.nm-settings-nav button{font-size:11px!important;padding:7px!important}#settingsTabContent{padding:8px 3px}.nm-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cal-day-card,.nm-emptyday{padding:3px!important;min-height:48px!important}.nm-event{font-size:9px}.nm-agenda-heading{flex-wrap:wrap}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style>
+<script>
+(()=>{const original=switchSection;switchSection=function(...args){const r=original.apply(this,args);const target=document.querySelector('[data-section="'+args[0]+'"]');const pane=document.getElementById('calendarViewContainer');if(args[0]==='calendar'&&pane){pane.classList.remove('nm-premium-enter');void pane.offsetWidth;pane.classList.add('nm-premium-enter')}return r;};})();
+</script>
+</html>
