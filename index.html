@@ -3164,8 +3164,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           directRecordingStream.getVideoTracks()[0]?.addEventListener('ended',()=>{if(compRecorder && compRecorder.state !== 'inactive') stopCompositionRecording();},{once:true});
         }
         compCanvas = document.createElement("canvas");
-        compCanvas.width = 1664;
-        compCanvas.height = 800;
+        compCanvas.width = 1920;
+        compCanvas.height = 1080;
         compCtx = compCanvas.getContext("2d", {alpha:false,desynchronized:true});
 
         // Mixagem real de áudio via Web Audio API (anfitrião + participantes remotos + áudio da tela)
@@ -3204,6 +3204,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           const main=sources.find(p=>p.id==='screen-local')||sources.find(p=>p.screen); const ordered=[...(main?[main]:[]),...sources.filter(p=>p!==main&&!p.screen).sort((a,b)=>(b.priority||0)-(a.priority||0)).slice(0,10)];
           const captureNodes=sources.length?ordered.map(p=>({querySelector:q=>q==='video'?nmRecordingVideos.get(p.id):{textContent:p.name}})):videoNodes;
           const count = Math.max(1, captureNodes.length);
+          const nSideWidth = count => count > 5 ? 650 : 470;
           const cols = count === 1 ? 1 : count <= 4 ? 2 : 3;
           const rows = Math.ceil(count / cols);
           const pad = 14;
@@ -3217,7 +3218,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             const r = Math.floor(idx / cols);
             let x = pad + c * (cellW + pad), y = topMargin + pad + r * (cellH + pad);
             let cw=cellW,ch=cellH;
-            if(main){const side=342, h=H-topMargin-bottomMargin-2*pad, n=Math.max(1,count-1), sc=n>4?2:1, sr=Math.ceil(n/sc);if(idx===0){x=pad;y=topMargin+pad;cw=W-side-3*pad;ch=h;}else{cw=(side-pad*(sc-1))/sc;ch=(h-pad*(sr-1))/sr;x=W-side-pad+((idx-1)%sc)*(cw+pad);y=topMargin+pad+Math.floor((idx-1)/sc)*(ch+pad);}}
+            if(main){const side= nSideWidth(count), h=H-topMargin-bottomMargin-2*pad, n=Math.max(1,count-1), sc=n>4?2:1, sr=Math.ceil(n/sc);if(idx===0){x=pad;y=topMargin+pad;cw=W-side-3*pad;ch=h;}else{cw=(side-pad*(sc-1))/sc;ch=(h-pad*(sr-1))/sr;x=W-side-pad+((idx-1)%sc)*(cw+pad);y=topMargin+pad+Math.floor((idx-1)/sc)*(ch+pad);}}
 
 
             compCtx.save(); compCtx.beginPath(); compCtx.roundRect(x,y,cw,ch,14); compCtx.clip();
@@ -3232,16 +3233,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             } else {
               compCtx.fillStyle = "#8B00FF";
               compCtx.beginPath();
-              compCtx.arc(x + cw / 2, y + ch / 2, Math.min(34,ch/4,cw/4), 0, Math.PI * 2);
+              compCtx.arc(x + cw / 2, y + ch / 2, Math.min(55,ch/4,cw/4), 0, Math.PI * 2);
               compCtx.fill();
-              compCtx.fillStyle="#fff";compCtx.font="bold 28px sans-serif";compCtx.textAlign="center";compCtx.textBaseline="middle";compCtx.fillText((ordered[idx]?.name||"P").trim().charAt(0).toUpperCase(),x+cw/2,y+ch/2);compCtx.textAlign="left";compCtx.textBaseline="alphabetic";
+              compCtx.fillStyle="#fff";compCtx.font="bold 38px sans-serif";compCtx.textAlign="center";compCtx.textBaseline="middle";compCtx.fillText((ordered[idx]?.name||"P").trim().charAt(0).toUpperCase(),x+cw/2,y+ch/2);compCtx.textAlign="left";compCtx.textBaseline="alphabetic";
             }
 
             const labelText = ordered[idx]?.name || "Participante";
             compCtx.fillStyle = "rgba(0,0,0,0.75)";
-            compCtx.font="600 13px sans-serif";compCtx.beginPath();compCtx.roundRect(x+8,y+ch-32,Math.min(cw-16,compCtx.measureText(labelText).width+20),24,7);compCtx.fill();
+            compCtx.font="600 17px sans-serif";compCtx.beginPath();compCtx.roundRect(x+8,y+ch-32,Math.min(cw-16,compCtx.measureText(labelText).width+20),24,7);compCtx.fill();
             compCtx.fillStyle = "#FFFFFF";
-            compCtx.font = "600 13px Inter, sans-serif";
+            compCtx.font = "600 17px Inter, sans-serif";
             compCtx.fillText(labelText, x + 14, y + ch - 15, Math.max(1,cw-28));compCtx.restore();
           });
 
@@ -3292,7 +3293,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
         compChunks = [];
         const checkpointId=crypto.randomUUID(), checkpointOwner=currentAuthUser?.uid;
-        const activeRecorder = chosen.mime ? new MediaRecorder(finalStream,{mimeType:chosen.mime,videoBitsPerSecond:4000000,audioBitsPerSecond:128000}) : new MediaRecorder(finalStream,{videoBitsPerSecond:4000000,audioBitsPerSecond:128000});
+        const activeRecorder = chosen.mime ? new MediaRecorder(finalStream,{mimeType:chosen.mime,videoBitsPerSecond:3500000,audioBitsPerSecond:128000}) : new MediaRecorder(finalStream,{videoBitsPerSecond:3500000,audioBitsPerSecond:128000});
         compRecorder=activeRecorder;activeRecorder.nmCheckpointId=checkpointId;activeRecorder.nmOwner=checkpointOwner;activeRecorder.nmStarted=Date.now();compIsPaused=false;
         const started=Date.now();const mime=activeRecorder.mimeType||'video/webm';
         const meta={id:checkpointId,ownerUid:checkpointOwner,title:currentMeeting.title||'Reunião '+currentMeeting.code,roomCode:currentMeeting.code,date:getDateKey(new Date()),time:new Date().toLocaleTimeString('pt-BR'),createdAt:started,hostName:`${appState.profile.name} ${appState.profile.lastName}`.trim(),mimeType:mime,ext:mime.includes('mp4')?'mp4':'webm',duration:'00:00'};
@@ -5561,10 +5562,10 @@ async function nmCheckRoute(r){
  if(x.type==='inbound-rtp'&&x.packetsReceived>old.packetsReceived){const n=x.packetsReceived-old.packetsReceived,l=Math.max(0,(x.packetsLost||0)-(old.packetsLost||0));loss=Math.max(loss,l/(n+l));jitter=Math.max(jitter,x.jitter||0);}
  });r.netSamples=next;
  const bw=pair.availableOutgoingBitrate,rtt=pair.currentRoundTripTime||0;
- const bad=loss>.07||jitter>.12||rtt>.8||(active&&limited&&Number.isFinite(bw)&&bw<120000);
+ const bad=active&&(loss>.07||jitter>.12||rtt>.8||(limited&&Number.isFinite(bw)&&bw<120000));
  r.routeRelay=relay;r.realBad=bad;r.level??=0;
  // Relay statistics cannot establish whether the relay or access network is at fault.
- const cause=navigator.onLine===false?'internet':cpu&&!bad?'device':bad?(relay?'turn':'internet'):null;
+ const cause=navigator.onLine===false?'internet':cpu?'device':bad?(relay?'turn':'internet'):null;
  const oldLevel=r.level,oldCause=r.cause;
  if(cause){r.goodSince=0;if(r.pendingCause!==cause){r.pendingCause=cause;r.badSince=now;}r.badSince??=now;
  if(now-r.badSince>=10000){r.cause=cause;r.level=Math.min(cause==='internet'?3:1,r.level+1);r.badSince=now;}
@@ -5616,7 +5617,7 @@ renderSettingsTabBody=function(tab){nmOriginalSettings(tab);if(tab!=='diagnostic
 
 .video-tile.nm-audio-only video,.video-tile.nm-audio-only .avatar-circle{visibility:hidden!important}
 .nm-band-label{position:absolute;z-index:8;top:42px;left:8px;right:8px;text-align:center;background:#33254d;color:white;border-radius:8px;padding:7px;font-size:12px;pointer-events:none}
-#nmBandwidthBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;padding:8px;text-align:center;background:#eee5ff;color:#432078;font-size:13px;border-radius:8px;margin:4px}
+#nmBandwidthBanner{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100;pointer-events:none;padding:8px;text-align:center;background:#292c35;color:#fff;font-size:12px;border-radius:8px;margin:4px}
 </style><script>
 function nmBandwidthPaint(){
  const grid=document.getElementById('participantsGridEl');if(!grid)return;
@@ -5626,7 +5627,7 @@ function nmBandwidthPaint(){
  const max=Math.max(local,...peers.map(p=>p.rtc.remoteBandwidth||0));
  let banner=document.getElementById('nmBandwidthBanner');
  if(!banner){banner=document.createElement('div');banner.id='nmBandwidthBanner';banner.setAttribute('role','status');document.body.append(banner);}
- const routes=peers.filter(p=>p.rtc.routeRelay).length;banner.hidden=!max&&!routes;banner.style.display=(max||routes)?'':'none';
+ const routes=peers.filter(p=>p.rtc.routeRelay).length;banner.hidden=!max;banner.style.display=max?'':'none';
  const devicePeer=peers.find(p=>p.rtc.remoteCause==='device'&&p.rtc.remoteBandwidth);const localDevice=peers.some(p=>p.rtc.cause==='device'&&p.rtc.level);const turnIssue=peers.some(p=>(p.rtc.cause==='turn'&&p.rtc.level)||(p.rtc.remoteCause==='turn'&&p.rtc.remoteBandwidth));
  banner.textContent=localDevice?'Seu dispositivo está lento':devicePeer?'Dispositivo de '+devicePeer.name+' lento':turnIssue?'Banda 2 — instabilidade detectada na rota TURN (origem não confirmada)':!max?'Banda 2 (TURN) em '+routes+' conexão(ões)':max===3?'Economia de banda ativada — vídeo pausado na conexão afetada; áudio priorizado.':max===2?'Economia de banda ativada — vídeo reduzido a 144p.':'Banda baixa — qualidade da câmera reduzida para 144p.';
  for(const tile of grid.querySelectorAll('[data-pid]')){
@@ -5636,10 +5637,7 @@ function nmBandwidthPaint(){
  tile.classList.toggle('nm-economy',!screen&&level>=2);
  tile.classList.toggle('nm-audio-only',!screen&&level===3);
  let label=tile.querySelector('.nm-band-label');
- if(level&&!screen){
- if(!label){label=document.createElement('div');label.className='nm-band-label';tile.append(label);}
- label.textContent=level===3?'Economia de banda ativada • somente áudio':level===2?'Economia de banda ativada • 144p':'Qualidade adaptativa • 144p';
- }else label?.remove();
+ label?.remove();
  }
 }
 let nmMode='auto';try{nmMode=localStorage.getItem('nm.routeMode')||'auto'}catch(e){}
